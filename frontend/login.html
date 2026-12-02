@@ -33,7 +33,7 @@
             <!-- 註冊區塊 -->
             <div id="register-section" class="hidden">
                 <h1>建立新帳號</h1>
-                <p class="subtitle">註冊成功後立即登入並進入系統。</p>
+                <p class="subtitle">填寫資料建立帳號，完成後請使用新帳號重新登入。</p>
 
                 <form id="register-form">
                     <div class="form-group">
@@ -93,6 +93,7 @@
             }
         }
 
+        // 1. 登入表單：驗證通過後寫入登入狀態並進入系統
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const username = document.getElementById('login-username').value.trim();
@@ -111,14 +112,16 @@
                     return;
                 }
 
-                localStorage.setItem('user', JSON.stringify(data.user));
-                alert('登入成功！');
+                if (data.user) {
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                }
                 window.location.href = redirectTarget || 'index.html';
             } catch (err) {
                 alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。');
             }
         });
 
+        // 2. 註冊表單：註冊成功後不自動登入，清空表單並切換回登入畫面
         document.getElementById('register-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const username = document.getElementById('reg-username').value.trim();
@@ -139,16 +142,15 @@
                     return;
                 }
 
-                if (data.user) {
-                    localStorage.setItem('user', JSON.stringify(data.user));
-                    alert(data.message || '註冊成功！');
-                    window.location.href = redirectTarget || 'index.html';
-                    return;
-                }
+               localStorage.removeItem('user');
+			const baseMsg = data.message || '註冊成功！';
+				alert(`${baseMsg}\n請再重新登入一次。`);
 
-                alert(data.message || '註冊成功！');
-                document.getElementById('register-form').reset();
-                toggleMode('login');
+			document.getElementById('register-form').reset();
+			document.getElementById('login-username').value = username;
+			document.getElementById('login-hint').textContent = '註冊成功！請再重新登入一次。';
+			document.getElementById('login-hint').style.color = '#47685f';
+			toggleMode('login');
             } catch (err) {
                 alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。');
             }

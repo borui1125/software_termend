@@ -190,6 +190,47 @@
             text-align: center;
             font-size: 13px !important;
         }
+        .custom-item-section {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed #dce3e6;
+        }
+        .custom-item-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+        .custom-item-name {
+            flex: 1;
+            padding: 8px 12px !important;
+            font-size: 13px !important;
+        }
+        .btn-add-custom {
+            background: #eef2f4;
+            color: #4a555e;
+            border: 1px solid #cbd4d8;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-add-custom:hover {
+            background: #e2e8ec;
+            color: #2c353d;
+        }
+        .btn-remove-custom {
+            background: #f4eaea;
+            color: #8c5a5a;
+            border: 1px solid #e0caca;
+            padding: 7px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
         .schedule-filter {
             display: flex;
             flex-wrap: wrap;
@@ -318,14 +359,12 @@
             <p>線上申請借用研討室、教室鑰匙、無線投影筆與筆記型電腦，即時追蹤審核進度。</p>
         </div>
 
-        <!-- 功能頁籤 -->
         <div class="tab-bar">
             <button class="tab-btn active" onclick="switchTab('apply', this)">線上預約與時段查詢</button>
             <button class="tab-btn" onclick="switchTab('my', this)">我的借用紀錄</button>
             <button class="tab-btn hidden" id="admin-tab-btn" onclick="switchTab('admin', this)">管理員審核與領用管理</button>
         </div>
 
-        <!-- 分頁 1：線上預約申請 + 教室週曆時段檢查 -->
         <section id="tab-apply" class="two-col-grid">
             <div class="panel-card">
                 <h2>填寫借用申請單</h2>
@@ -362,9 +401,14 @@
                     </div>
 
                     <div class="form-group">
-                        <label>同時借用物品（選填，依所選教室顯示可借用項目）</label>
+                        <label>同時借用物品（選填，每間教室限借 1 副鑰匙）</label>
                         <div class="item-list" id="items-container">
                             <div class="empty-msg">載入物品清單中...</div>
+                        </div>
+
+                        <div class="custom-item-section">
+                            <button type="button" class="btn-add-custom" onclick="addCustomItemRow()">＋ 新增其他要借的東西</button>
+                            <div id="custom-items-container"></div>
                         </div>
                     </div>
 
@@ -393,7 +437,6 @@
             </div>
         </section>
 
-        <!-- 分頁 2：我的借用紀錄 -->
         <section id="tab-my" class="hidden">
             <div class="table-box">
                 <table>
@@ -417,7 +460,6 @@
             </div>
         </section>
 
-        <!-- 分頁 3：管理員審核與領用歸還 -->
         <section id="tab-admin" class="hidden">
             <div class="table-box">
                 <table>
@@ -455,7 +497,7 @@
         const roleName = currentUser.role || (currentUser.role_id === 1 ? 'Admin' : currentUser.role_id === 2 ? 'Teacher' : 'User');
         const isAdmin = roleName === 'Admin' || currentUser.role_id === 1;
 
-        document.getElementById('welcome-text').innerHTML = `您好，<strong>${currentUser.username}</strong>`;
+        document.getElementById('welcome-text').innerHTML = `您好，<strong>${currentUser.username || '使用者'}</strong>`;
         document.getElementById('role-badge').textContent = roleName;
 
         if (isAdmin) {
@@ -471,6 +513,18 @@
         const diff = monday.getDate() - day + (day === 0 ? -6 : 1);
         monday.setDate(diff);
         document.getElementById('schedule-week-start').value = formatDate(monday);
+
+        function addCustomItemRow() {
+            const container = document.getElementById('custom-items-container');
+            const row = document.createElement('div');
+            row.className = 'custom-item-row';
+            row.innerHTML = `
+                <input type="text" class="custom-item-name" placeholder="輸入物品名稱（如：無線麥克風、海報架）">
+                <input type="number" class="item-qty custom-item-qty" min="1" max="20" value="1">
+                <button type="button" class="btn-remove-custom" onclick="this.parentElement.remove()">移除</button>
+            `;
+            container.appendChild(row);
+        }
 
         function switchTab(tabName, btnEl) {
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -508,20 +562,29 @@
                 const items = itemsData.items || [];
 
                 if (items.length === 0) {
-                    itemsContainer.innerHTML = '<div class="empty-msg">此教室無額外可借用物品</div>';
+                    itemsContainer.innerHTML = '<div class="empty-msg">此教室無預設可借用物品，可使用下方按鈕新增</div>';
                     return;
                 }
 
-                itemsContainer.innerHTML = items.map(item => `
-                    <div class="item-row">
-                        <label class="item-left">
-                            <input type="checkbox" class="item-check" data-id="${item.id}">
-                            <span>${item.name}</span>
-                            <span class="item-stock">(全院總庫存 ${item.total_quantity})</span>
-                        </label>
-                        <input type="number" class="item-qty" id="qty-${item.id}" min="1" max="${item.total_quantity}" value="1" disabled>
-                    </div>
-                `).join('');
+                itemsContainer.innerHTML = items.map(item => {
+                    const isKey = item.name.includes('鑰匙');
+                    const maxLimit = isKey ? 1 : item.total_quantity;
+                    const stockLabel = isKey
+                        ? '(每間教室限借 1 副)'
+                        : `(全院總庫存 ${item.total_quantity})`;
+
+                    return `
+                        <div class="item-row">
+                            <label class="item-left">
+                                <input type="checkbox" class="item-check" data-id="${item.id}">
+                                <span>${item.name}</span>
+                                <span class="item-stock">${stockLabel}</span>
+                            </label>
+                            <input type="number" class="item-qty" id="qty-${item.id}"
+                                min="1" max="${maxLimit}" value="1" ${isKey ? 'readonly' : ''} disabled>
+                        </div>
+                    `;
+                }).join('');
 
                 document.querySelectorAll('.item-check').forEach(chk => {
                     chk.addEventListener('change', (e) => {
@@ -622,6 +685,11 @@
             const end_time = document.getElementById('end-time').value;
             const purpose = document.getElementById('purpose').value.trim();
 
+            if (!room_id || !booking_date || !start_time || !end_time || !purpose) {
+                alert('請完整填寫教室、日期、起訖時間與借用事由');
+                return;
+            }
+
             const items = [];
             document.querySelectorAll('.item-check:checked').forEach(chk => {
                 const itemId = parseInt(chk.dataset.id, 10);
@@ -629,18 +697,29 @@
                 items.push({ item_id: itemId, quantity });
             });
 
+            const custom_items = [];
+            document.querySelectorAll('.custom-item-row').forEach(row => {
+                const name = row.querySelector('.custom-item-name').value.trim();
+                const quantity = parseInt(row.querySelector('.custom-item-qty').value, 10) || 1;
+                if (name) {
+                    custom_items.push({ name, quantity });
+                }
+            });
+
             try {
                 const res = await fetch(`${API_BASE}/bookings`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        user_id: currentUser.id,
+                        user_id: currentUser.id || currentUser.user_id || null,
+                        username: currentUser.username || '',
                         room_id,
                         booking_date,
                         start_time,
                         end_time,
                         purpose,
-                        items
+                        items,
+                        custom_items
                     })
                 });
                 const data = await res.json();
@@ -652,6 +731,7 @@
 
                 alert(data.message);
                 document.getElementById('purpose').value = '';
+                document.getElementById('custom-items-container').innerHTML = '';
                 document.querySelectorAll('.item-check').forEach(chk => {
                     chk.checked = false;
                     document.getElementById(`qty-${chk.dataset.id}`).disabled = true;
@@ -675,7 +755,8 @@
 
         async function loadMyBookings() {
             try {
-                const res = await fetch(`${API_BASE}/bookings?user_id=${currentUser.id}`);
+                const queryParam = currentUser.id ? `?user_id=${currentUser.id}` : '';
+                const res = await fetch(`${API_BASE}/bookings${queryParam}`);
                 const data = await res.json();
                 const tbody = document.getElementById('my-bookings-tbody');
                 const bookings = data.bookings || [];
@@ -717,7 +798,8 @@
         async function cancelBooking(bookingId) {
             if (!confirm('確定要取消這筆借用申請嗎？')) return;
             try {
-                const res = await fetch(`${API_BASE}/bookings/${bookingId}?user_id=${currentUser.id}`, {
+                const queryParam = currentUser.id ? `?user_id=${currentUser.id}` : '';
+                const res = await fetch(`${API_BASE}/bookings/${bookingId}${queryParam}`, {
                     method: 'DELETE'
                 });
                 const data = await res.json();

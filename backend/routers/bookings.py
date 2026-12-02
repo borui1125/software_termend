@@ -13,7 +13,7 @@ def _parse_time(time_str):
 
 @bookings_bp.route("/api/bookings/rooms", methods=["GET"])
 def get_booking_rooms():
-    """取得可借用教室清單（包含管理單位，使用合併後的教室名稱）"""
+    """取得可借用教室清單（包含管理單位）"""
     conn = None
     cursor = None
     try:
@@ -47,7 +47,7 @@ def get_booking_rooms():
 
 @bookings_bp.route("/api/items", methods=["GET"])
 def get_items():
-    """取得可借用物品清單（若傳入 room_id，則只回傳該教室可借用的物品）"""
+    """取得可借用物品清單（依 room_id 回傳該教室可借用的物品）"""
     room_id = request.args.get("room_id", type=int)
     conn = None
     cursor = None
@@ -81,7 +81,7 @@ def get_items():
 
 @bookings_bp.route("/api/bookings/schedule", methods=["GET"])
 def get_room_schedule():
-    """查詢指定教室在特定日期區間的佔用時段（整合 courses 排課表 與 bookings 預約表）"""
+    """查詢指定教室在特定日期區間的佔用時段"""
     room_id = request.args.get("room_id", type=int)
     start_date = request.args.get("start_date")
     end_date = request.args.get("end_date")
@@ -159,33 +159,46 @@ def get_room_schedule():
 
 @bookings_bp.route("/api/bookings", methods=["POST"])
 def create_booking():
-    """送出空間與物品預約申請（含時間重疊衝突檢查與物品庫存檢查）"""
+    """送出空間與物品預約申請（含時間重疊衝突檢查、鑰匙單副限制與自訂借用物品）"""
     data = request.get_json() or {}
     user_id = data.get("user_id")
+    username = (data.get("username") or "").strip()
     room_id = data.get("room_id")
-    booking_date = data.get("booking_date")
-    start_time_str = data.get("start_time")
-    end_time_str = data.get("end_time")
+    booking_date = (data.get("booking_date") or "").strip()
+    start_time_str = (data.get("start_time") or "").strip()
+    end_time_str = (data.get("end_time") or "").strip()
     purpose = (data.get("purpose") or "").strip()
     items = data.get("items") or []
-
-    if not all([user_id, room_id, booking_date, start_time_str, end_time_str, purpose]):
-        return jsonify({"message": "請完整填寫教室、日期、起訖時間與借用事由"}), 400
-
-    try:
-        t_start = _parse_time(start_time_str)
-        t_end = _parse_time(end_time_str)
-    except ValueError:
-        return jsonify({"message": "時間格式不正確"}), 400
-
-    if t_start >= t_end:
-        return jsonify({"message": "結束時間必須晚於開始時間"}), 400
+    custom_items = data.get("custom_items") or []
 
     conn = None
     cursor = None
     try:
         conn = get_conn()
         cursor = conn.cursor()
+
+        # 若前端 localStorage 未帶到數字 user_id，透過 username 或預設帳號補齊
+        if not user_id and username:
+            cursor.execute("SELECT id FROM users WHERE username = %s", (username,))
+            u_row = cursor.fetchone()
+            if u_row:
+                user_id = u_row[0]
+        if not user_id:
+            cursor.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1")
+            fallback_u = cursor.fetchone()
+            user_id = fallback_u[0] if fallback_u else None
+
+        if not all([user_id, room_id, booking_date, start_time_str, end_time_str, purpose]):
+            return jsonify({"message": "請完整填寫教室、日期、起訖時間與借用事由"}), 400
+
+        try:
+            t_start = _parse_time(start_time_str)
+            t_end = _parse_time(end_time_str)
+        except ValueError:
+            return jsonify({"message": "時間格式不正確"}), 400
+
+        if t_start >= t_end:
+            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
 
         # 1. 檢查是否與模組三「已排定課程」衝突
         cursor.execute(
@@ -226,7 +239,7 @@ def create_booking():
                 "message": f"時段衝突：該教室在 {str(booking_conflict[1])[:5]}-{str(booking_conflict[2])[:5]} 已有「{status_zh}」的預約"
             }), 409
 
-        # 3. 檢查借用物品是否屬於該教室允許借用範圍，且庫存足夠
+        # 3. 檢查預設物品庫存與「一間教室只能出借一副鑰匙」規則
         for item in items:
             item_id = item.get("item_id")
             req_qty = int(item.get("quantity", 0))
@@ -247,6 +260,9 @@ def create_booking():
                 return jsonify({"message": "包含該教室未開放借用的物品"}), 400
 
             item_name, total_qty = item_row[0], item_row[1]
+
+            if "鑰匙" in item_name and req_qty > 1:
+                return jsonify({"message": "每間教室每次僅限借用 1 副鑰匙"}), 400
 
             cursor.execute(
                 """
@@ -269,7 +285,7 @@ def create_booking():
                     "message": f"物品庫存不足：「{item_name}」在該時段僅剩 {max(0, available_qty)} 件可借用"
                 }), 409
 
-        # 4. 寫入預約主表與物品明細
+        # 4. 寫入預約主表
         cursor.execute(
             """
             INSERT INTO bookings (user_id, room_id, booking_date, start_time, end_time, purpose, status, handover_status)
@@ -280,6 +296,7 @@ def create_booking():
         )
         booking_id = cursor.fetchone()[0]
 
+        # 5. 寫入預設物品明細
         for item in items:
             item_id = item.get("item_id")
             req_qty = int(item.get("quantity", 0))
@@ -288,6 +305,27 @@ def create_booking():
                     "INSERT INTO booking_items (booking_id, item_id, quantity) VALUES (%s, %s, %s)",
                     (booking_id, item_id, req_qty),
                 )
+
+        # 6. 寫入使用者自訂新增的借用物品
+        for c_item in custom_items:
+            c_name = (c_item.get("name") or "").strip()
+            c_qty = int(c_item.get("quantity", 1))
+            if not c_name or c_qty <= 0:
+                continue
+            cursor.execute(
+                """
+                INSERT INTO items (name, total_quantity)
+                VALUES (%s, 10)
+                ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+                RETURNING id
+                """,
+                (c_name,),
+            )
+            c_item_id = cursor.fetchone()[0]
+            cursor.execute(
+                "INSERT INTO booking_items (booking_id, item_id, quantity) VALUES (%s, %s, %s)",
+                (booking_id, c_item_id, c_qty),
+            )
 
         conn.commit()
         return jsonify({"message": "預約申請已送出，請等待管理員審核", "booking_id": booking_id}), 201
@@ -305,7 +343,7 @@ def create_booking():
 
 @bookings_bp.route("/api/bookings", methods=["GET"])
 def list_bookings():
-    """查詢借用紀錄（傳入 user_id 查個人紀錄；不傳則回傳全站紀錄供管理員審核）"""
+    """查詢借用紀錄"""
     user_id = request.args.get("user_id", type=int)
     conn = None
     cursor = None
@@ -379,7 +417,7 @@ def list_bookings():
 
 @bookings_bp.route("/api/bookings/<int:booking_id>/review", methods=["PUT"])
 def review_booking(booking_id):
-    """管理員審核預約申請（通過 / 退件 + 審核意見）"""
+    """管理員審核預約申請"""
     data = request.get_json() or {}
     new_status = data.get("status")
     admin_comment = (data.get("admin_comment") or "").strip()
@@ -401,8 +439,7 @@ def review_booking(booking_id):
             """,
             (new_status, admin_comment, booking_id),
         )
-        updated = cursor.fetchone()
-        if not updated:
+        if not cursor.fetchone():
             return jsonify({"message": "找不到該筆預約申請"}), 404
 
         conn.commit()
