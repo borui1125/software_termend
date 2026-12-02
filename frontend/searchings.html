@@ -15,12 +15,12 @@
     <main class="container">
         <div class="header-text">
             <h1>管院空間與設備查詢</h1>
-            <p>瀏覽各樓層平面圖、教室容納人數、設備資訊與 360 度環景照片。</p>
+            <p>瀏覽各樓層平面圖與 360 度環景照片，掌握空間資訊。</p>
         </div>
 
         <section class="grid" aria-label="空間導覽功能">
-            <article class="card">
-                <div class="spatial-card-content">
+            <details class="card borrowing-card">
+                <summary class="spatial-card-content">
                     <div class="spatial-card-heading">
                         <span class="spatial-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none">
@@ -30,8 +30,28 @@
                     </div>
                     <h2>借之前看這個</h2>
                     <p>借用前先了解空間、設備與環景資訊。</p>
+                </summary>
+                <div class="borrowing-details">
+                    <section class="borrowing-step">
+                        <span class="borrowing-step-number">01</span>
+                        <div>
+                            <h3>先申請</h3>
+                            <p class="borrowing-step-lead">確認場地並取得核准</p>
+                            <p>請先至 <strong>iNCNU 數位服務 ＞ 場地借用查詢</strong>，確認欲借用教室在預定時段是否可供借用。</p>
+                            <p>確認場地可借用後，請直接於系統提出<strong>場地借用申請</strong>，並<strong>等待申請核准</strong>。</p>
+                        </div>
+                    </section>
+                    <section class="borrowing-step">
+                        <span class="borrowing-step-number">02</span>
+                        <div>
+                            <h3>再借用</h3>
+                            <p class="borrowing-step-lead">使用當日至管理學院院辦辦理</p>
+                            <p>場地申請核准後，請於<strong>使用當日</strong>至<strong>管理學院院辦</strong>辦理現場借用。</p>
+                            <p>填寫管理學院提供之<strong>「教室鑰匙／設備借用單」線上表單</strong>，完成登記後，始得領取鑰匙及相關設備。</p>
+                        </div>
+                    </section>
                 </div>
-            </article>
+            </details>
             <article class="card">
                 <div class="spatial-card-content">
                     <div class="spatial-card-heading">
@@ -43,19 +63,6 @@
                     </div>
                     <h2>樓層與教室</h2>
                     <p>查詢管理學院各樓層空間與教室資訊。</p>
-                </div>
-            </article>
-            <article class="card">
-                <div class="spatial-card-content">
-                    <div class="spatial-card-heading">
-                        <span class="spatial-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13ZM8 8h8M8 12h8M8 16h4M6.5 8h.01M6.5 12h.01M6.5 16h.01" />
-                            </svg>
-                        </span>
-                    </div>
-                    <h2>設備資訊</h2>
-                    <p>查看教室容納人數及投影、電腦等設備清單。</p>
                 </div>
             </article>
             <article class="card">
