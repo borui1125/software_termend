@@ -17,6 +17,7 @@
    pip install -r requirements.txt
    python backend\app.py
    ```
+![啟動後端](image/a.png)
 
 後端啟動後，API 位於 `http://127.0.0.1:5000`；可開啟 `http://127.0.0.1:5000/api/health` 確認狀態。
 
