@@ -43,11 +43,11 @@ python -m http.server 5500 --directory frontend
 <img width="300" height="353" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
 <img width="300" height="341" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
 <img width="300" height="347" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
-## 4.SQL 匯入與匯出
+## 3.SQL 匯入與匯出
 
 `database_init.sql` 是資料表建立及初始資料 SQL。建立資料庫後，在專案根目錄執行：
 
-## 4.1.匯出資料庫結構及資料至 SQL 檔：
+## 3.1.匯出資料庫結構及資料至 SQL 檔：
 方法1 powershell:
 
 psql -U postgres -d software_termend -f database_init.sql
@@ -56,7 +56,7 @@ psql -U postgres -d software_termend -f database_init.sql
 
 打開pgAdmin4後，點開Servers，右鍵Database，右鍵create，再點擊Database，輸入名字"database_init"，新增完成後右鍵database_init，點擊Query Tool的Open File，選擇資料夾中的database_init.sql檔案，再按下上方的Execute script或F5即可成功匯入sql檔案。
 
-## 4.2.匯出資料庫結構及資料至 SQL 檔：
+## 3.2.匯出資料庫結構及資料至 SQL 檔：
 方法1 powershell:
 
 pg_dump -U postgres -d software_termend -f database_export.sql
@@ -65,5 +65,5 @@ pg_dump -U postgres -d software_termend -f database_export.sql
 Format：Plain
 Filename：例如 database_init.sql，按下Backup，完成後就會產生database_init.sql。
 
-## 5.組員分工
+## 4.組員分工
 112213077卓柏睿 |
