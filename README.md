@@ -7,7 +7,7 @@
 
 需要安裝 Python 和 PostgreSQL。
 
-1. 建立 PostgreSQL 資料庫 `software_termend`，並匯入資料（見下方「SQL 匯入與匯出」）。
+1. 建立 PostgreSQL 資料庫 `database_init`，並匯入資料（見下方「SQL 匯入與匯出」）。
 2. 複製 `backend/.env.example` 為 `backend/.env`，填入自己的 PostgreSQL 密碼。
 3. 在專案根目錄執行：
 
@@ -43,12 +43,21 @@ python -m http.server 5500 --directory frontend
 
 `database_init.sql` 是資料表建立及初始資料 SQL。建立資料庫後，在專案根目錄執行：
 
-```powershell
+## 1.匯出資料庫結構及資料至 SQL 檔：
+方法1 powershell:
+
 psql -U postgres -d software_termend -f database_init.sql
-```
 
-匯出資料庫結構及資料至 SQL 檔：
+方法2 pgAdmin4:
 
-```powershell
+打開pgAdmin4後，點開Servers，右鍵Database，右鍵create，再點擊Database，輸入名字"database_init"，新增完成後右鍵database_init，點擊Query Tool的Open File，選擇資料夾中的database_init.sql檔案，再按下上方的Execute script或F5即可成功匯入sql檔案。
+
+## 2.匯出資料庫結構及資料至 SQL 檔：
+方法1 powershell:
+
 pg_dump -U postgres -d software_termend -f database_export.sql
-```
+
+方法2 pgAdmin4:打開 pgAdmin 4，對資料庫按右鍵，選擇："database_init"，右鍵選擇:"Backup"，設定：
+Format：Plain
+Filename：例如 database_init.sql，按下Backup，完成後就會產生database_init.sql。
+
