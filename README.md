@@ -34,11 +34,24 @@ python -m http.server 5500 --directory frontend
 | 頁面 | 用途 |
 | --- | --- |
 | `index.html` | 首頁；登入後選擇功能模組 |
+<img width="200" height="361" alt="b" src="https://github.com/user-attachments/assets/3f5644d9-8ba3-41da-9fc3-099c2e047199" />
 | `login.html` | 登入或註冊帳號 |
+<img width="187" height="256" alt="f" src="https://github.com/user-attachments/assets/cf279823-1d3b-481c-a3a0-bdf81c8a6985" />
+
 | `searchings.html` | 瀏覽空間資訊與借用前須知 |
+<img width="265" height="343" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
+
+
 | `bookings.html` | 申請教室／物品借用及查看借用狀況 |
+<img width="265" height="331" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
+
+
 | `courses.html` | 查詢與管理課程排程 |
+<img width="228" height="317" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
+
 | `admin_users.html` | 管理帳號與角色（管理員使用） |
+
+
 
 ## SQL 匯入與匯出
 
