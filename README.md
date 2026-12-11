@@ -30,8 +30,7 @@ python -m http.server 5500 --directory frontend
 ```
 
 使用瀏覽器開啟 `http://127.0.0.1:5500/index.html`。使用前請先啟動後端及 PostgreSQL。
-
-3. | 頁面 | 用途 |
+| 頁面 | 用途 |
 | --- | --- |
 | `index.html` | 首頁；登入後選擇功能模組 |
 | `login.html` | 登入或註冊帳號 |
