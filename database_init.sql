@@ -15,13 +15,16 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(50) UNIQUE NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
+    phone VARCHAR(20),
+    avatar_url TEXT,
     role_id INTEGER REFERENCES roles(id) DEFAULT 3,
-    status VARCHAR(20) NOT NULL DEFAULT 'approved', -- 帳號註冊後立即啟用
+    status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending(待審核), approved(已通過), rejected(已退件)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 舊資料庫若曾有待審核帳號，一併啟用
-UPDATE users SET status = 'approved' WHERE status IN ('pending', 'rejected');
+-- 相容舊版資料表：補上大頭照與聯絡電話欄位
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 
 -- 預設測試帳號（密碼皆為 123456，且預設為已通過審核，方便三人開工測試）
 INSERT INTO users (username, email, password, role_id, status)
@@ -129,7 +132,12 @@ CREATE TABLE IF NOT EXISTS room_items (
 -- 規則 A：所有教室都能借的通用物品
 INSERT INTO room_items (room_id, item_id)
 SELECT r.id, i.id FROM rooms r, items i
-WHERE i.name IN ('教室鑰匙（含冷氣遙控器）', '白板筆與板擦組')
+WHERE i.name IN (
+    '教室鑰匙（含冷氣遙控器）',
+    '白板筆與板擦組',
+    '借用筆記型電腦',
+    '無線簡報投影筆'
+)
 ON CONFLICT DO NOTHING;
 
 -- 規則 B：指定特定教室才能借的物品（可依實際管理規範自由增減）

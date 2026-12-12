@@ -5,6 +5,194 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>管院小幫手 - 服務入口</title>
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* =========================================================
+           導覽列右側：文字層級 + 最右側放大版大頭貼 + Hover 下拉選單
+           ========================================================= */
+        .nav-user-menu {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            padding: 4px 0;
+        }
+
+        /* 左側問候語與身分標籤（您好，使用者 > 身分標籤） */
+        .nav-user-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 3px;
+            line-height: 1.2;
+        }
+
+        .nav-greeting {
+            font-size: 15.5px;
+            font-weight: 600;
+            color: #262F34;
+            letter-spacing: 0.3px;
+        }
+
+        .nav-greeting strong {
+            font-size: 16px;
+            font-weight: 800;
+            color: #1E2528;
+        }
+
+        .nav-role-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background-color: rgba(43, 58, 76, 0.12);
+            color: #485A74;
+            letter-spacing: 0.4px;
+        }
+
+        /* 最右側放大版圓形大頭貼按鈕 */
+        .nav-avatar-trigger {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #AEA488;
+            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
+            box-shadow: 0 3px 10px rgba(16, 21, 17, 0.16);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            overflow: hidden;
+        }
+
+        .nav-user-menu:hover .nav-avatar-trigger {
+            transform: scale(1.04);
+            border-color: #2B3A4C;
+            box-shadow: 0 5px 14px rgba(16, 21, 17, 0.24);
+        }
+
+        .nav-avatar-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .nav-avatar-initial {
+            color: #EAE6DA;
+            font-size: 18px;
+            font-weight: 800;
+            text-transform: uppercase;
+            user-select: none;
+        }
+
+        /* 下拉選單方塊（預設隱藏，游標移上大頭貼區塊時展開） */
+        .nav-dropdown-card {
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: 224px;
+            background-color: #FFFFFF;
+            border: 1px solid #dce2e5;
+            border-radius: 14px;
+            padding: 8px;
+            box-shadow: 0 12px 32px rgba(30, 37, 40, 0.16);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-6px);
+            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+            z-index: 999;
+        }
+
+        /* 透明橋接層：填補大頭貼與下方選單之間的 10px 空隙，避免游標下移時選單縮回 */
+        .nav-dropdown-card::before {
+            content: "";
+            position: absolute;
+            top: -12px;
+            left: 0;
+            right: 0;
+            height: 12px;
+            background: transparent;
+        }
+
+        .nav-user-menu:hover .nav-dropdown-card,
+        .nav-user-menu:focus-within .nav-dropdown-card {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        /* 下拉選單頂部帳號摘要 */
+        .dropdown-header {
+            padding: 8px 12px 10px;
+            border-bottom: 1px solid #edf0f1;
+            margin-bottom: 6px;
+        }
+
+        .dropdown-header-name {
+            display: block;
+            font-size: 14px;
+            font-weight: 700;
+            color: #1E2528;
+        }
+
+        .dropdown-header-role {
+            display: block;
+            font-size: 11.5px;
+            color: #64727d;
+            margin-top: 2px;
+        }
+
+        /* 下拉選單項目按鈕 */
+        .dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #333d45;
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            text-align: left;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .dropdown-item:hover {
+            background-color: #f2f5f7;
+            color: #2B3A4C;
+        }
+
+        .dropdown-divider {
+            height: 1px;
+            background-color: #edf0f1;
+            margin: 6px 0;
+        }
+
+        .dropdown-item.is-logout {
+            color: #b43c28;
+        }
+
+        .dropdown-item.is-logout:hover {
+            background-color: #fdf2f0;
+            color: #962d1b;
+        }
+
+        /* 管理員模式：自動切換為 2x2 田字對稱網格，消除 3+1 留白 */
+        .grid.is-admin-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+        }
+        @media (max-width: 720px) {
+            .grid.is-admin-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+    </style>
 </head>
 <body class="home-page">
 
@@ -16,7 +204,7 @@
     <main class="container">
         <div class="header-text">
             <h1>管理學院整合服務平台</h1>
-            <p>請選擇下方功能模組（進入模組前需先完成帳號登入）</p>
+            <p>空間導覽開放直接瀏覽；預約申請與排課系統需先登入帳號</p>
         </div>
 
         <section class="photo-slider" aria-label="管理學院圖片輪播">
@@ -31,16 +219,16 @@
         <div class="grid">
             <div class="card">
                 <div>
-                    <span class="card-tag">MODULE 01 · 空間導覽</span>
+                    <span class="card-tag">空間導覽</span>
                     <h2>管院空間與設備查詢</h2>
                     <p>瀏覽各樓層平面圖、教室容納人數、投影與電腦設備清單及 360 度環景照片。</p>
                 </div>
-                <button class="btn-enter" onclick="enterModule('searchings.html')">進入空間查詢 →</button>
+                <button class="btn-enter" onclick="window.location.href='searchings.html'">進入空間查詢 →</button>
             </div>
 
             <div class="card">
                 <div>
-                    <span class="card-tag">MODULE 02 · 預約申請</span>
+                    <span class="card-tag">預約申請</span>
                     <h2>空間與物品預約借用</h2>
                     <p>線上申請借用研討室、教室鑰匙、無線投影筆與筆記型電腦，即時追蹤審核進度。</p>
                 </div>
@@ -49,7 +237,7 @@
 
             <div class="card">
                 <div>
-                    <span class="card-tag">MODULE 03 · 課程排程</span>
+                    <span class="card-tag">課程排程</span>
                     <h2>課程時間與志願排課</h2>
                     <p>查詢各教室學期課表使用時段；教師可登記排課志願時段並由管理員協調排定。</p>
                 </div>
@@ -58,11 +246,11 @@
 
             <div class="card hidden" id="admin-card">
                 <div>
-                    <span class="card-tag">ADMIN · 系統管理</span>
+                    <span class="card-tag">系統管理</span>
                     <h2>帳號與權限管理</h2>
                     <p>查看註冊帳號、指派教師或管理員角色權限，維護系統資料安全。</p>
                 </div>
-                <button class="btn-enter btn-admin" onclick="enterModule('admin_users.html')">進入帳號管理 →</button>
+                <button class="btn-enter" onclick="enterModule('admin_users.html')">進入帳號管理 →</button>
             </div>
         </div>
     </main>
@@ -70,37 +258,64 @@
     <footer>管理學院 · 專屬服務入口</footer>
 
     <script>
-        const userData = JSON.parse(localStorage.getItem('user') || 'null');
-        const navAuthArea = document.getElementById('nav-auth-area');
-
-        if (userData) {
-            const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
-            navAuthArea.innerHTML = `
-                <span>您好，<strong>${userData.username}</strong></span>
-                <span class="role-badge">${roleName}</span>
-                <button class="btn-logout" onclick="logout()">登出</button>
-            `;
-            if (roleName === 'Admin' || userData.role_id === 1) {
-                document.getElementById('admin-card').classList.remove('hidden');
-            }
-        } else {
-            navAuthArea.innerHTML = `
-                <a href="login.html" class="btn-nav">登入 / 註冊</a>
-            `;
-        }
-
         function enterModule(targetPage) {
             const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
             if (currentUser) {
                 window.location.href = targetPage;
             } else {
-                window.location.href = `login.html?redirect=${encodeURIComponent(targetPage)}`;
+                window.location.href = 'login.html?redirect=' + encodeURIComponent(targetPage);
             }
         }
 
         function logout() {
             localStorage.removeItem('user');
             window.location.reload();
+        }
+
+        const userData = JSON.parse(localStorage.getItem('user') || 'null');
+        const navAuthArea = document.getElementById('nav-auth-area');
+
+        if (userData && navAuthArea) {
+            const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
+            const initial = (userData.username || 'U').charAt(0);
+            const avatarContent = userData.avatar_url
+                ? '<img src="' + userData.avatar_url + '" alt="大頭貼" class="nav-avatar-img">'
+                : '<span class="nav-avatar-initial">' + initial + '</span>';
+
+            navAuthArea.innerHTML =
+                '<div class="nav-user-menu">' +
+                    '<div class="nav-user-info">' +
+                        '<span class="nav-greeting">您好，<strong>' + userData.username + '</strong></span>' +
+                        '<span class="nav-role-badge">' + roleName + '</span>' +
+                    '</div>' +
+                    '<div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">' +
+                        avatarContent +
+                    '</div>' +
+                    '<div class="nav-dropdown-card">' +
+                        '<div class="dropdown-header">' +
+                            '<span class="dropdown-header-name">' + userData.username + '</span>' +
+                            '<span class="dropdown-header-role">目前身分：' + roleName + '</span>' +
+                        '</div>' +
+                        '<a href="profile.html" class="dropdown-item">' +
+                            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>' +
+                            '<span>個人檔案與帳號設定</span>' +
+                        '</a>' +
+                        '<div class="dropdown-divider"></div>' +
+                        '<button type="button" class="dropdown-item is-logout" onclick="logout()">' +
+                            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>' +
+                            '<span>登出系統</span>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>';
+
+            if (roleName === 'Admin' || userData.role_id === 1) {
+                const adminCard = document.getElementById('admin-card');
+                if (adminCard) adminCard.classList.remove('hidden');
+                const gridEl = document.querySelector('.grid');
+                if (gridEl) gridEl.classList.add('is-admin-grid');
+            }
+        } else if (navAuthArea) {
+            navAuthArea.innerHTML = '<a href="login.html" class="btn-nav">登入 / 註冊</a>';
         }
 
         const sliderImages = [
@@ -116,45 +331,49 @@
         let sliderIndex = 0;
         let sliderTimer;
 
-        sliderImages.forEach((image, index) => {
-            const dot = document.createElement('button');
-            dot.type = 'button';
-            dot.className = 'slider-dot';
-            dot.setAttribute('aria-label', `顯示第 ${index + 1} 張照片`);
-            dot.addEventListener('click', () => showSlide(index, true));
-            sliderDots.appendChild(dot);
-        });
-
-        function showSlide(index, restartTimer = false) {
-            sliderIndex = (index + sliderImages.length) % sliderImages.length;
-            const image = sliderImages[sliderIndex];
-            sliderImage.classList.add('is-changing');
-            window.setTimeout(() => {
-                sliderImage.src = image.src;
-                sliderImage.alt = image.alt;
-                sliderImage.classList.remove('is-changing');
-            }, 180);
-
-            [...sliderDots.children].forEach((dot, dotIndex) => {
-                dot.classList.toggle('active', dotIndex === sliderIndex);
-                dot.setAttribute('aria-current', dotIndex === sliderIndex ? 'true' : 'false');
+        if (sliderImage && sliderDots) {
+            sliderImages.forEach(function(image, index) {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = 'slider-dot';
+                dot.setAttribute('aria-label', '顯示第 ' + (index + 1) + ' 張照片');
+                dot.addEventListener('click', function() { showSlide(index, true); });
+                sliderDots.appendChild(dot);
             });
 
-            if (restartTimer) {
-                restartSliderTimer();
+            function showSlide(index, restartTimer) {
+                sliderIndex = (index + sliderImages.length) % sliderImages.length;
+                const image = sliderImages[sliderIndex];
+                sliderImage.classList.add('is-changing');
+                window.setTimeout(function() {
+                    sliderImage.src = image.src;
+                    sliderImage.alt = image.alt;
+                    sliderImage.classList.remove('is-changing');
+                }, 180);
+
+                Array.from(sliderDots.children).forEach(function(dot, dotIndex) {
+                    dot.classList.toggle('active', dotIndex === sliderIndex);
+                    dot.setAttribute('aria-current', dotIndex === sliderIndex ? 'true' : 'false');
+                });
+
+                if (restartTimer) {
+                    restartSliderTimer();
+                }
             }
+
+            function restartSliderTimer() {
+                window.clearInterval(sliderTimer);
+                sliderTimer = window.setInterval(function() { showSlide(sliderIndex + 1, false); }, 6000);
+            }
+
+            const prevBtn = document.querySelector('.slider-prev');
+            const nextBtn = document.querySelector('.slider-next');
+            if (prevBtn) prevBtn.addEventListener('click', function() { showSlide(sliderIndex - 1, true); });
+            if (nextBtn) nextBtn.addEventListener('click', function() { showSlide(sliderIndex + 1, true); });
+
+            showSlide(0, false);
+            restartSliderTimer();
         }
-
-        function restartSliderTimer() {
-            window.clearInterval(sliderTimer);
-            sliderTimer = window.setInterval(() => showSlide(sliderIndex + 1), 6000);
-        }
-
-        document.querySelector('.slider-prev').addEventListener('click', () => showSlide(sliderIndex - 1, true));
-        document.querySelector('.slider-next').addEventListener('click', () => showSlide(sliderIndex + 1, true));
-
-        showSlide(0);
-        restartSliderTimer();
     </script>
 </body>
 </html>

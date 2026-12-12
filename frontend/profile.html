@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人資料與帳號設定 - 管院小幫手</title>
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(155deg, #D1D1CD 0%, #ADABA4 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 36px 20px;
+            color: #101511;
+        }
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 38px;
+            border-radius: 18px;
+            box-shadow: 0 14px 36px rgba(16, 21, 17, 0.14);
+            border: 1px solid #ADABA4;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #D1D1CD;
+            padding-bottom: 18px;
+            margin-bottom: 28px;
+        }
+        .header h2 {
+            margin: 0;
+            color: #1E2528;
+            font-size: 22px;
+            letter-spacing: 0.5px;
+        }
+        .avatar-section {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            margin-bottom: 28px;
+            padding: 20px 22px;
+            background: rgba(209, 209, 205, 0.35);
+            border-radius: 14px;
+            border: 1px solid #ADABA4;
+        }
+        .avatar-preview {
+            width: 96px;
+            height: 96px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #AEA488; /* STONE 暖石金外框 */
+            background: #262F34;
+            box-shadow: 0 6px 16px rgba(16, 21, 17, 0.18);
+        }
+        .avatar-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .avatar-hint {
+            font-size: 13px;
+            color: #484E50; /* COVER OF NIGHT */
+        }
+        #avatarInput {
+            display: none;
+        }
+        .btn-upload {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: fit-content;
+            padding: 9px 20px;
+            background: linear-gradient(135deg, #2B3A4C 0%, #262F34 100%);
+            color: #D1D1CD;
+            border: 1px solid #AEA488;
+            border-radius: 999px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(16, 21, 17, 0.18);
+            transition: all 0.25s ease;
+        }
+        .btn-upload:hover {
+            background: linear-gradient(135deg, #485A74 0%, #2B3A4C 100%);
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(16, 21, 17, 0.25);
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        label.field-label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 7px;
+            color: #262F34;
+            font-size: 14px;
+        }
+        input[type="text"], input[type="email"], input[type="password"] {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid #ADABA4;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 15px;
+            color: #101511;
+            background-color: #ffffff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #485A74; /* CHAMBRAY */
+            box-shadow: 0 0 0 3px rgba(72, 90, 116, 0.18);
+        }
+        .btn {
+            padding: 10px 26px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 14.5px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            transition: all 0.25s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #1E2528 0%, #101511 100%);
+            color: #AEA488; /* STONE 暖石金字體 */
+            border: 1px solid #484E50;
+            box-shadow: 0 4px 12px rgba(16, 21, 17, 0.2);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
+            color: #ffffff;
+            border-color: #AEA488;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(16, 21, 17, 0.28);
+        }
+        .btn-secondary {
+            background: transparent;
+            color: #484E50;
+            border: 1.5px solid #787A78;
+            text-decoration: none;
+            padding: 7px 18px;
+            font-size: 13.5px;
+        }
+        .btn-secondary:hover {
+            background: #262F34;
+            color: #D1D1CD;
+            border-color: #262F34;
+        }
+        .divider {
+            margin: 32px 0;
+            border: 0;
+            border-top: 1px solid #D1D1CD;
+        }
+        h3 {
+            color: #1E2528;
+            font-size: 18px;
+            margin-bottom: 18px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>個人資料與帳號設定</h2>
+        <a href="index.html" class="btn btn-secondary">← 返回首頁</a>
+    </div>
+
+    <!-- 區塊一：大頭照與個人基本資訊 -->
+    <form id="profileForm">
+        <div class="avatar-section">
+            <img id="avatarPreview" class="avatar-preview" src="https://via.placeholder.com/100/262F34/AEA488?text=User" alt="大頭照預覽">
+            <div class="avatar-actions">
+                <label for="avatarInput" class="btn-upload">選擇新大頭照</label>
+                <input type="file" id="avatarInput" accept="image/*">
+                <span class="avatar-hint">支援 JPG / PNG，系統將自動置中裁切為圓形頭像</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="field-label">使用者名稱 / 顯示姓名</label>
+            <input type="text" id="username" required>
+        </div>
+        <div class="form-group">
+            <label class="field-label">電子信箱 (Email)</label>
+            <input type="email" id="email" required>
+        </div>
+        <div class="form-group">
+            <label class="field-label">聯絡電話</label>
+            <input type="text" id="phone" placeholder="0912-345-678">
+        </div>
+
+        <button type="submit" class="btn btn-primary">儲存個人資料</button>
+    </form>
+
+    <hr class="divider">
+
+    <!-- 區塊二：修改密碼 -->
+    <h3>修改登入密碼</h3>
+    <form id="passwordForm">
+        <div class="form-group">
+            <label class="field-label">目前密碼</label>
+            <input type="password" id="oldPassword" required>
+        </div>
+        <div class="form-group">
+            <label class="field-label">新密碼</label>
+            <input type="password" id="newPassword" required>
+        </div>
+        <div class="form-group">
+            <label class="field-label">確認新密碼</label>
+            <input type="password" id="confirmPassword" required>
+        </div>
+        <button type="submit" class="btn btn-primary">更新密碼</button>
+    </form>
+</div>
+
+<script>
+    const API_BASE = 'http://127.0.0.1:5000/api';
+    const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+
+    if (!currentUser) {
+        window.location.href = 'login.html?redirect=profile.html';
+    }
+
+    const uid = currentUser.user_id || currentUser.id;
+    let currentAvatarBase64 = '';
+
+    async function loadProfile() {
+        try {
+            const res = await fetch(`${API_BASE}/users/${uid}/profile`);
+            const data = await res.json();
+            if (res.ok) {
+                document.getElementById('username').value = data.username || '';
+                document.getElementById('email').value = data.email || '';
+                document.getElementById('phone').value = data.phone || '';
+                if (data.avatar_url) {
+                    currentAvatarBase64 = data.avatar_url;
+                    document.getElementById('avatarPreview').src = data.avatar_url;
+                }
+            }
+        } catch (err) {
+            console.error('載入個人資料失敗:', err);
+        }
+    }
+
+    document.getElementById('avatarInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const size = 250;
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                const minSide = Math.min(img.width, img.height);
+                const sx = (img.width - minSide) / 2;
+                const sy = (img.height - minSide) / 2;
+                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+                currentAvatarBase64 = canvas.toDataURL('image/jpeg', 0.8);
+                document.getElementById('avatarPreview').src = currentAvatarBase64;
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    document.getElementById('profileForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const payload = {
+            username: document.getElementById('username').value,
+            email: document.getElementById('email').value,
+            phone: document.getElementById('phone').value,
+            avatar_url: currentAvatarBase64
+        };
+
+        const res = await fetch(`${API_BASE}/users/${uid}/profile`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+
+        if (res.ok) {
+            currentUser.username = payload.username;
+            currentUser.email = payload.email;
+            currentUser.phone = payload.phone;
+            currentUser.avatar_url = payload.avatar_url;
+            localStorage.setItem('user', JSON.stringify(currentUser));
+            alert(result.message);
+        } else {
+            alert(result.message || '更新失敗');
+        }
+    });
+
+    document.getElementById('passwordForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const oldPassword = document.getElementById('oldPassword').value;
+        const newPassword = document.getElementById('newPassword').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+
+        if (newPassword !== confirmPassword) {
+            alert('兩次輸入的新密碼不一致，請重新確認！');
+            return;
+        }
+
+        const res = await fetch(`${API_BASE}/users/${uid}/password`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+        });
+        const result = await res.json();
+
+        if (res.ok) {
+            alert(result.message);
+            document.getElementById('passwordForm').reset();
+        } else {
+            alert(result.message || '密碼修改失敗');
+        }
+    });
+
+    loadProfile();
+</script>
+
+</body>
+</html>

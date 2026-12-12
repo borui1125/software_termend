@@ -4,64 +4,592 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>帳號登入 - 管院小幫手</title>
-    <link rel="stylesheet" href="style.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #262F34 0%, #1E2528 55%, #101511 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            color: #101511;
+        }
+
+        /* 主雙欄大圓角容器（設為 relative 讓建築插畫可跨越左右兩欄） */
+        .split-card {
+            position: relative;
+            width: 100%;
+            max-width: 1040px;
+            min-height: 620px;
+            background-color: #FFFFFF;
+            border-radius: 28px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+            display: grid;
+            grid-template-columns: 1fr 1.05fr;
+            overflow: hidden;
+            border: 1px solid rgba(173, 171, 164, 0.25);
+        }
+
+        /* 左側：柔和暖灰底表單區 */
+        .left-pane {
+            background-color: #F3F3F0;
+            padding: 34px 48px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        /* 確保左上識別牌、表單與返回連結都在插畫上方，不影響點擊 */
+        .brand-header,
+        .form-container,
+        .back-home {
+            position: relative;
+            z-index: 4;
+        }
+
+        /* 左上角：白底圓角識別牌 + 垂直分隔線 + 系統名稱 */
+        .brand-header {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            width: fit-content;
+            padding: 6px 16px 6px 10px;
+            background-color: #FFFFFF;
+            border-radius: 12px;
+            border: 1px solid rgba(173, 171, 164, 0.45);
+            box-shadow: 0 4px 12px rgba(16, 21, 17, 0.06);
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .brand-header:hover {
+            border-color: #AEA488;
+            transform: translateY(-1px);
+        }
+
+        .brand-header img {
+            height: 26px;
+            width: auto;
+            object-fit: contain;
+            display: block;
+        }
+
+        .brand-divider {
+            width: 1px;
+            height: 18px;
+            background-color: #D1D1CD;
+        }
+
+        .brand-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #2B3A4C;
+            letter-spacing: 0.8px;
+        }
+
+        .form-container {
+            width: 100%;
+            max-width: 360px;
+            margin: 28px auto;
+        }
+
+        .form-title {
+            font-size: 28px;
+            font-weight: 800;
+            color: #1E2528;
+            text-align: center;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        .form-subtitle {
+            font-size: 13.5px;
+            color: #484E50;
+            text-align: center;
+            margin-bottom: 28px;
+            line-height: 1.5;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #262F34;
+            margin-bottom: 6px;
+        }
+
+        .form-group label span.req {
+            color: #AEA488;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 16px;
+            color: #787A78;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .input-wrapper input,
+        .input-wrapper select {
+            width: 100%;
+            height: 44px;
+            padding: 0 40px 0 42px;
+            border-radius: 999px;
+            border: 1px solid #D1D1CD;
+            background-color: #FFFFFF;
+            font-size: 14px;
+            color: #101511;
+            transition: all 0.2s ease;
+            appearance: none;
+        }
+
+        .input-wrapper input::placeholder {
+            color: #ADABA4;
+        }
+
+        .input-wrapper input:focus,
+        .input-wrapper select:focus {
+            outline: none;
+            border-color: #485A74;
+            box-shadow: 0 0 0 3px rgba(72, 90, 116, 0.16);
+        }
+
+        /* 錯誤欄位警示紅框 */
+        .input-wrapper input.is-error {
+            border-color: #C84B31 !important;
+            background-color: #FFF8F7 !important;
+            box-shadow: 0 0 0 3px rgba(200, 75, 49, 0.16) !important;
+        }
+
+        .toggle-pwd {
+            position: absolute;
+            right: 14px;
+            background: none;
+            border: none;
+            color: #787A78;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            padding: 4px;
+        }
+
+        .toggle-pwd:hover {
+            color: #2B3A4C;
+        }
+
+        .btn-submit {
+            width: 100%;
+            height: 44px;
+            margin-top: 10px;
+            border-radius: 999px;
+            border: 1px solid #485A74;
+            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
+            color: #FFFFFF;
+            font-size: 14.5px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(30, 37, 40, 0.22);
+            transition: all 0.25s ease;
+        }
+
+        .btn-submit:hover {
+            background: linear-gradient(135deg, #485A74 0%, #2B3A4C 100%);
+            border-color: #AEA488;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(30, 37, 40, 0.3);
+        }
+
+        .switch-hint {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #787A78;
+        }
+
+        .switch-hint button {
+            background: none;
+            border: none;
+            color: #2B3A4C;
+            font-weight: 700;
+            text-decoration: underline;
+            cursor: pointer;
+            font-size: 13px;
+            margin-left: 4px;
+        }
+
+        .switch-hint button:hover {
+            color: #AEA488;
+        }
+
+        .back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #484E50;
+            text-decoration: none;
+            font-weight: 600;
+            width: fit-content;
+            transition: color 0.2s;
+        }
+
+        .back-home:hover {
+            color: #1E2528;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* 右側：純白底引言區 */
+        .right-pane {
+            background-color: #FFFFFF;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: 52px 48px 0 48px;
+        }
+
+        .quote-box {
+            position: relative;
+            z-index: 4;
+            max-width: 400px;
+        }
+
+        .quote-mark {
+            font-size: 38px;
+            font-weight: 900;
+            line-height: 1;
+            color: #AEA488;
+            font-family: Georgia, serif;
+            margin-bottom: 8px;
+        }
+
+        .quote-text {
+            font-size: 16.5px;
+            line-height: 1.75;
+            color: #262F34;
+            font-weight: 500;
+        }
+
+        .quote-end {
+            text-align: right;
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 0.8;
+            color: #AEA488;
+            font-family: Georgia, serif;
+            margin-top: 6px;
+        }
+
+        .author-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .author-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
+            color: #AEA488;
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #AEA488;
+        }
+
+        .author-meta strong {
+            display: block;
+            font-size: 13.5px;
+            color: #1E2528;
+        }
+
+        .author-meta span {
+            font-size: 12px;
+            color: #787A78;
+        }
+
+        /* 跨越左右兩欄的底部幾何建築線條插畫 */
+        .illustration-overlay {
+            position: absolute;
+            right: 26px;
+            bottom: -4px;
+            width: 53%;
+            max-width: 560px;
+            z-index: 3;
+            line-height: 0;
+            pointer-events: none;
+        }
+
+        .illustration-overlay svg {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        footer {
+            margin-top: 16px;
+            font-size: 12px;
+            color: #ADABA4;
+            letter-spacing: 0.5px;
+        }
+
+        @media (max-width: 860px) {
+            .split-card {
+                grid-template-columns: 1fr;
+                max-width: 460px;
+            }
+            .right-pane,
+            .illustration-overlay {
+                display: none;
+            }
+            .left-pane {
+                padding: 32px 28px;
+            }
+        }
+    </style>
 </head>
 <body>
 
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            <!-- 登入區塊 -->
-            <div id="login-section">
-                <h1>歡迎回來</h1>
-                <p class="subtitle" id="login-hint">登入帳號，繼續使用管院小幫手。</p>
+    <div class="split-card">
+        <!-- 左欄：登入 / 註冊表單 -->
+        <div class="left-pane">
+            <a href="index.html" class="brand-header">
+                <img src="photoes/1.png" alt="國立暨南國際大學資訊管理學系" onerror="this.style.display='none'">
+                <span class="brand-divider"></span>
+                <span class="brand-title">管院小幫手</span>
+            </a>
 
-                <form id="login-form">
-                    <div class="form-group">
-                        <label for="login-username">帳號</label>
-                        <input type="text" id="login-username" placeholder="請輸入帳號" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="login-password">密碼</label>
-                        <input type="password" id="login-password" placeholder="請輸入密碼" required>
-                    </div>
-                    <button type="submit" class="btn-primary">登入</button>
-                </form>
+            <div class="form-container">
+                <!-- 登入區塊 -->
+                <div id="login-section">
+                    <h1 class="form-title">歡迎回來</h1>
+                    <p class="form-subtitle" id="login-hint">請輸入您的帳號與密碼以繼續使用服務</p>
 
-                <button type="button" class="btn-secondary" onclick="toggleMode('register')">建立新帳號</button>
+                    <form id="login-form">
+                        <div class="form-group">
+                            <label for="login-username">帳號 <span class="req">*</span></label>
+                            <div class="input-wrapper">
+                                <span class="input-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                                </span>
+                                <input type="text" id="login-username" placeholder="請輸入您的使用者帳號" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="login-password">密碼 <span class="req">*</span></label>
+                            <div class="input-wrapper">
+                                <span class="input-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                </span>
+                                <input type="password" id="login-password" placeholder="請輸入密碼" required>
+                                <button type="button" class="toggle-pwd" onclick="togglePassword('login-password')" title="顯示/隱藏密碼">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-submit">登入系統</button>
+                    </form>
+
+                    <div class="switch-hint">
+                        還沒有專屬帳號嗎？<button type="button" onclick="toggleMode('register')">立即註冊</button>
+                    </div>
+                </div>
+
+                <!-- 註冊區塊 -->
+                <div id="register-section" class="hidden">
+                    <h1 class="form-title">建立新帳號</h1>
+                    <p class="form-subtitle">填寫基本資料，完成後請使用新帳號重新登入</p>
+
+                    <form id="register-form">
+                        <div class="form-group">
+                            <label for="reg-username">帳號 <span class="req">*</span></label>
+                            <div class="input-wrapper">
+                                <span class="input-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                                </span>
+                                <input type="text" id="reg-username" placeholder="請設定登入帳號" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="reg-email">學校信箱 <span class="req">*</span></label>
+                            <div class="input-wrapper">
+                                <span class="input-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                                </span>
+                                <input type="email" id="reg-email" placeholder="example@mail.ncnu.edu.tw" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="reg-password">密碼 <span class="req">*</span></label>
+                            <div class="input-wrapper">
+                                <span class="input-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                </span>
+                                <input type="password" id="reg-password" placeholder="請設定登入密碼" required>
+                                <button type="button" class="toggle-pwd" onclick="togglePassword('reg-password')" title="顯示/隱藏密碼">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="reg-role">申請身分 <span class="req">*</span></label>
+                            <div class="input-wrapper">
+                                <span class="input-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                </span>
+                                <select id="reg-role">
+                                    <option value="3">學生 / 一般使用者 (User)</option>
+                                    <option value="2">授課教師 (Teacher)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-submit">完成註冊</button>
+                    </form>
+
+                    <div class="switch-hint">
+                        已經有帳號了？<button type="button" onclick="toggleMode('login')">返回登入</button>
+                    </div>
+                </div>
             </div>
 
-            <!-- 註冊區塊 -->
-            <div id="register-section" class="hidden">
-                <h1>建立新帳號</h1>
-                <p class="subtitle">填寫資料建立帳號，完成後請使用新帳號重新登入。</p>
+            <a href="index.html" class="back-home">← 返回服務總覽首頁</a>
+        </div>
 
-                <form id="register-form">
-                    <div class="form-group">
-                        <label for="reg-username">帳號</label>
-                        <input type="text" id="reg-username" placeholder="請設定登入帳號" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-email">學校信箱</label>
-                        <input type="email" id="reg-email" placeholder="example@mail.ncnu.edu.tw" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-password">密碼</label>
-                        <input type="password" id="reg-password" placeholder="請設定密碼" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-role">申請身分</label>
-                        <select id="reg-role">
-                            <option value="3">學生 / 一般使用者 (User)</option>
-                            <option value="2">授課教師 (Teacher)</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn-primary">註冊</button>
-                </form>
+        <!-- 右欄：系統引言 -->
+        <div class="right-pane">
+            <div class="quote-box">
+                <div class="quote-mark">“</div>
+                <p class="quote-text">
+                    整合空間導覽、研討室與設備線上借用、以及學期課程排程。讓管理學院師生隨時掌握教室狀態，一鍵完成預約與教學空間協調。
+                </p>
+                <div class="quote-end">”</div>
 
-                <button type="button" class="btn-secondary" onclick="toggleMode('login')">返回登入</button>
+                <div class="author-info">
+                    <div class="author-badge">管院</div>
+                    <div class="author-meta">
+                        <strong>管理學院整合服務平台</strong>
+                        <span>College of Management · NCNU</span>
+                    </div>
+                </div>
             </div>
+        </div>
 
-            <a href="index.html" class="back-link">← 返回服務總覽首頁</a>
+        <!-- 跨越中線的完整建築與綠樹線條插畫 -->
+        <div class="illustration-overlay">
+            <svg viewBox="0 0 560 350" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- 柔和色塊襯底 -->
+                <polygon points="180,155 255,125 255,350 180,350" fill="#AEA488" fill-opacity="0.22"/>
+                <polygon points="355,75 420,52 420,350 355,350" fill="#D1D1CD" fill-opacity="0.55"/>
+
+                <!-- 1. 最左側斜頂建築 -->
+                <polygon points="24,215 104,178 104,350 24,350" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <polygon points="104,178 136,194 136,350 104,350" fill="#F3F3F0" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <line x1="40" y1="227" x2="86" y2="207" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="40" y1="244" x2="86" y2="224" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="40" y1="261" x2="86" y2="241" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="40" y1="278" x2="86" y2="258" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="40" y1="295" x2="86" y2="275" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+
+                <!-- 2. 中左高樓 -->
+                <polygon points="175,122 250,92 250,350 175,350" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <polygon points="250,92 290,108 290,350 250,350" fill="#F3F3F0" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <line x1="191" y1="140" x2="234" y2="123" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="191" y1="156" x2="234" y2="139" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="191" y1="172" x2="234" y2="155" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="191" y1="188" x2="234" y2="171" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="191" y1="204" x2="234" y2="187" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+
+                <!-- 3. 中右最高主塔樓 -->
+                <polygon points="350,42 420,18 420,350 350,350" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.8" stroke-linejoin="round"/>
+                <polygon points="420,18 470,38 470,350 420,350" fill="#F3F3F0" stroke="#2B3A4C" stroke-width="2.8" stroke-linejoin="round"/>
+                <g stroke="#2B3A4C" stroke-width="2.4" stroke-linecap="round">
+                    <line x1="369" y1="66" x2="369" y2="81"/><line x1="385" y1="60" x2="385" y2="75"/><line x1="401" y1="54" x2="401" y2="69"/>
+                    <line x1="369" y1="95" x2="369" y2="110"/><line x1="385" y1="89" x2="385" y2="104"/><line x1="401" y1="83" x2="401" y2="98"/>
+                    <line x1="369" y1="124" x2="369" y2="139"/><line x1="385" y1="118" x2="385" y2="133"/><line x1="401" y1="112" x2="401" y2="127"/>
+                    <line x1="369" y1="153" x2="369" y2="168"/><line x1="385" y1="147" x2="385" y2="162"/><line x1="401" y1="141" x2="401" y2="156"/>
+                    <line x1="369" y1="182" x2="369" y2="197"/><line x1="385" y1="176" x2="385" y2="191"/><line x1="401" y1="170" x2="401" y2="185"/>
+                </g>
+                <g stroke="#AEA488" stroke-width="2.4" stroke-linecap="round">
+                    <line x1="437" y1="60" x2="437" y2="75"/><line x1="453" y1="66" x2="453" y2="81"/>
+                    <line x1="437" y1="89" x2="437" y2="104"/><line x1="453" y1="95" x2="453" y2="110"/>
+                    <line x1="437" y1="118" x2="437" y2="133"/><line x1="453" y1="124" x2="453" y2="139"/>
+                </g>
+
+                <!-- 4. 前景教學大樓 -->
+                <polygon points="245,195 332,164 332,350 245,350" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <polygon points="332,164 382,182 382,350 332,350" fill="#FFFFFF"/>
+                <polygon points="332,164 382,182 382,350 332,350" fill="#AEA488" fill-opacity="0.28" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <line x1="262" y1="214" x2="315" y2="195" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="262" y1="232" x2="315" y2="213" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="262" y1="250" x2="315" y2="231" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="262" y1="268" x2="315" y2="249" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="262" y1="286" x2="315" y2="267" stroke="#485A74" stroke-width="2.2" stroke-linecap="round"/>
+
+                <!-- 5. 最右側建築 -->
+                <polygon points="456,162 518,138 518,350 456,350" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <polygon points="518,138 552,152 552,350 518,350" fill="#FFFFFF"/>
+                <polygon points="518,138 552,152 552,350 518,350" fill="#AEA488" fill-opacity="0.22" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                <line x1="471" y1="181" x2="504" y2="168" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="471" y1="199" x2="504" y2="186" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="471" y1="217" x2="504" y2="204" stroke="#2B3A4C" stroke-width="2.2" stroke-linecap="round"/>
+
+                <!-- 左側綠樹 -->
+                <g>
+                    <path d="M112,302 C93,302 85,282 98,268 C94,249 112,237 129,245 C146,237 164,249 160,268 C173,282 165,302 146,302 Z" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                    <line x1="129" y1="270" x2="129" y2="350" stroke="#2B3A4C" stroke-width="2.6" stroke-linecap="round"/>
+                    <line x1="129" y1="286" x2="116" y2="276" stroke="#485A74" stroke-width="2.4" stroke-linecap="round"/>
+                    <line x1="129" y1="282" x2="142" y2="272" stroke="#485A74" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+
+                <!-- 右側雙樹 -->
+                <g>
+                    <path d="M412,298 C395,298 388,280 399,267 C395,250 412,239 427,246 C442,239 459,250 455,267 C466,280 459,298 442,298 Z" fill="#FFFFFF" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                    <line x1="427" y1="269" x2="427" y2="350" stroke="#2B3A4C" stroke-width="2.6" stroke-linecap="round"/>
+                    <line x1="427" y1="284" x2="415" y2="274" stroke="#485A74" stroke-width="2.4" stroke-linecap="round"/>
+                    <line x1="427" y1="280" x2="439" y2="270" stroke="#485A74" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+                <g>
+                    <path d="M492,312 C477,312 471,297 481,286 C478,271 492,262 505,268 C518,262 532,271 529,286 C539,297 533,312 518,312 Z" fill="#FFFFFF"/>
+                    <path d="M492,312 C477,312 471,297 481,286 C478,271 492,262 505,268 C518,262 532,271 529,286 C539,297 533,312 518,312 Z" fill="#F3F3F0" stroke="#2B3A4C" stroke-width="2.6" stroke-linejoin="round"/>
+                    <line x1="505" y1="287" x2="505" y2="350" stroke="#2B3A4C" stroke-width="2.6" stroke-linecap="round"/>
+                    <line x1="505" y1="300" x2="495" y2="291" stroke="#AEA488" stroke-width="2.4" stroke-linecap="round"/>
+                    <line x1="505" y1="296" x2="515" y2="288" stroke="#AEA488" stroke-width="2.4" stroke-linecap="round"/>
+                </g>
+            </svg>
         </div>
     </div>
 
@@ -73,6 +601,7 @@
         const redirectTarget = urlParams.get('redirect');
 
         const moduleNames = {
+            'searchings.html': '管院空間與設備查詢',
             'spaces.html': '管院空間與設備查詢',
             'bookings.html': '空間與物品預約借用',
             'courses.html': '課程時間與志願排課',
@@ -84,20 +613,39 @@
         }
 
         function toggleMode(mode) {
+            const loginSec = document.getElementById('login-section');
+            const regSec = document.getElementById('register-section');
+
             if (mode === 'register') {
-                document.getElementById('login-section').classList.add('hidden');
-                document.getElementById('register-section').classList.remove('hidden');
+                loginSec.classList.add('hidden');
+                regSec.classList.remove('hidden');
             } else {
-                document.getElementById('register-section').classList.add('hidden');
-                document.getElementById('login-section').classList.remove('hidden');
+                regSec.classList.add('hidden');
+                loginSec.classList.remove('hidden');
             }
         }
 
-        // 1. 登入表單：驗證通過後寫入登入狀態並進入系統
+        function togglePassword(inputId) {
+            const input = document.getElementById(inputId);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        const loginUserInput = document.getElementById('login-username');
+        const loginPwdInput = document.getElementById('login-password');
+
+        // 重新打字時自動移除紅色錯誤外框
+        [loginUserInput, loginPwdInput].forEach(input => {
+            input.addEventListener('input', () => input.classList.remove('is-error'));
+        });
+
+        // 1. 登入表單
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const username = document.getElementById('login-username').value.trim();
-            const password = document.getElementById('login-password').value;
+            loginUserInput.classList.remove('is-error');
+            loginPwdInput.classList.remove('is-error');
+
+            const username = loginUserInput.value.trim();
+            const password = loginPwdInput.value;
 
             try {
                 const res = await fetch(`${API_BASE}/login`, {
@@ -108,7 +656,22 @@
                 const data = await res.json();
 
                 if (!res.ok) {
-                    alert(data.error || data.message || '登入失敗');
+                    const errMsg = data.error || data.message || '帳號或密碼錯誤';
+                    alert(errMsg);
+
+                    // 關閉 alert 視窗後，將游標自動聚焦到對應的錯誤欄位
+                    setTimeout(() => {
+                        const isAccountErr = errMsg.includes('帳號') && !errMsg.includes('密碼');
+                        if (isAccountErr) {
+                            loginUserInput.classList.add('is-error');
+                            loginUserInput.focus();
+                            loginUserInput.select();
+                        } else {
+                            loginPwdInput.classList.add('is-error');
+                            loginPwdInput.value = '';
+                            loginPwdInput.focus();
+                        }
+                    }, 0);
                     return;
                 }
 
@@ -121,7 +684,7 @@
             }
         });
 
-        // 2. 註冊表單：註冊成功後不自動登入，清空表單並切換回登入畫面
+        // 2. 註冊表單
         document.getElementById('register-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const username = document.getElementById('reg-username').value.trim();
@@ -142,15 +705,18 @@
                     return;
                 }
 
-               localStorage.removeItem('user');
-			const baseMsg = data.message || '註冊成功！';
-				alert(`${baseMsg}\n請再重新登入一次。`);
+                localStorage.removeItem('user');
+                const baseMsg = data.message || '註冊成功！';
+                alert(`${baseMsg}\n請再重新登入一次。`);
 
-			document.getElementById('register-form').reset();
-			document.getElementById('login-username').value = username;
-			document.getElementById('login-hint').textContent = '註冊成功！請再重新登入一次。';
-			document.getElementById('login-hint').style.color = '#47685f';
-			toggleMode('login');
+                document.getElementById('register-form').reset();
+                loginUserInput.value = username;
+                const hintEl = document.getElementById('login-hint');
+                hintEl.textContent = '註冊成功！請使用新帳號重新登入。';
+                hintEl.style.color = '#2B3A4C';
+                hintEl.style.fontWeight = '600';
+                toggleMode('login');
+                setTimeout(() => loginPwdInput.focus(), 0);
             } catch (err) {
                 alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。');
             }

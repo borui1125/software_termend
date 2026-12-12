@@ -6,157 +6,291 @@
     <title>空間與物品預約借用 - 國立暨南國際大學 管理學院</title>
     <link rel="stylesheet" href="style.css">
     <style>
+        /* 深海藍 #2B3A4C / 霧黑 #1E2528 / 暖石金 #AEA488 / 冷霧灰 #D1D1CD */
         body {
-            background: #f8fafb !important;
-            color: #2c353d;
+            background: linear-gradient(180deg, #EFEFED 0%, #E6E6E2 100%) !important;
+            color: #101511;
+        }
+
+        /* 導覽列與返回總覽按鈕 */
+        .navbar {
+            background-color: rgba(255, 255, 255, 0.96) !important;
+            border-bottom: 1px solid #D1D1CD !important;
+        }
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
         }
         .btn-nav-outline {
-            background: #ffffff;
-            border: 1px solid #cbd4d8;
-            color: #4a555e;
-            padding: 7px 14px;
-            border-radius: 8px;
+            background: #FFFFFF;
+            border: 1px solid #ADABA4;
+            color: #262F34;
+            padding: 7px 15px;
+            border-radius: 999px;
             font-size: 13px;
-            font-weight: bold;
+            font-weight: 600;
             text-decoration: none;
-            cursor: pointer;
-            transition: all 0.2s;
+            transition: all 0.2s ease;
         }
         .btn-nav-outline:hover {
-            border-color: #738493;
-            color: #738493;
+            border-color: #2B3A4C;
+            background-color: #2B3A4C;
+            color: #FFFFFF;
+        }
+
+        /* 頁面標頭（緊湊比例，讓下方時間欄位完整呈現） */
+        .container {
+            padding-top: 22px !important;
         }
         .page-header {
-            margin-bottom: 28px;
-            padding-bottom: 18px;
-            border-bottom: 1px solid #e5eaed;
+            margin-bottom: 18px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #D1D1CD;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 12px;
         }
         .module-eyebrow {
             display: inline-block;
-            font-size: 12px;
-            font-weight: bold;
-            color: #738493;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #2B3A4C;
+            background: rgba(174, 164, 136, 0.28);
+            border: 1px solid rgba(174, 164, 136, 0.6);
+            padding: 2px 10px;
+            border-radius: 999px;
             letter-spacing: 0.8px;
             margin-bottom: 6px;
         }
         .page-header h1 {
-            font-size: 28px;
-            font-weight: bold;
-            color: #2c353d;
-            margin-bottom: 6px;
+            font-size: 25px;
+            font-weight: 800;
+            color: #1E2528;
+            margin-bottom: 4px;
         }
         .page-header p {
-            font-size: 15px;
-            color: #64727d;
+            font-size: 14px;
+            color: #484E50;
         }
+
+        /* 高對比狀態分頁籤（底部暖石金指示條 + 深海藍主色） */
         .tab-bar {
             display: flex;
             flex-wrap: wrap;
             gap: 10px;
-            margin-bottom: 28px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #D1D1CD;
+            padding-bottom: 12px;
         }
         .tab-btn {
-            background: #ffffff;
-            border: 1px solid #dce3e6;
-            color: #64727d;
-            padding: 9px 20px;
-            border-radius: 999px;
+            position: relative;
+            background: #FFFFFF;
+            border: 1.5px solid #ADABA4;
+            color: #262F34;
+            padding: 9px 22px;
+            border-radius: 10px;
             font-size: 14px;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: all 0.2s ease;
         }
         .tab-btn:hover {
-            border-color: #8a9eab;
-            color: #2c353d;
+            border-color: #2B3A4C;
+            background-color: #F5F5F3;
         }
         .tab-btn.active {
-            background: #738493;
-            color: #ffffff;
-            border-color: #738493;
+            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
+            color: #FFFFFF;
+            border-color: #1E2528;
+            box-shadow: 0 4px 12px rgba(30, 37, 40, 0.22);
         }
+        .tab-btn.active::after {
+            content: "";
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            bottom: -14px;
+            height: 3.5px;
+            border-radius: 999px;
+            background-color: #AEA488;
+        }
+
+        /* 雙欄主版面 */
         .two-col-grid {
             display: grid;
-            grid-template-columns: 1.1fr 0.9fr;
-            gap: 28px;
+            grid-template-columns: 1.08fr 0.92fr;
+            gap: 24px;
             align-items: start;
         }
-        @media (max-width: 840px) {
+        @media (max-width: 880px) {
             .two-col-grid { grid-template-columns: 1fr; }
         }
         .panel-card {
-            background: #ffffff;
-            border: 1px solid #e6ecee;
-            border-radius: 16px;
-            padding: 30px;
-            box-shadow: 0 4px 20px rgba(44, 53, 61, 0.04);
+            background: #FFFFFF;
+            border: 1px solid #D1D1CD;
+            border-radius: 18px;
+            padding: 24px 26px;
+            box-shadow: 0 8px 24px rgba(16, 21, 17, 0.06);
         }
         .panel-card h2 {
-            font-size: 20px;
-            color: #2c353d;
-            margin-bottom: 6px;
+            font-size: 19px;
+            font-weight: 800;
+            color: #1E2528;
+            margin-bottom: 4px;
         }
         .panel-sub {
             font-size: 13px;
-            color: #64727d;
-            margin-bottom: 22px;
+            color: #484E50;
+            margin-bottom: 14px;
+        }
+
+        /* 借用規則與審核流程提醒區塊 */
+        .rules-banner {
+            background-color: rgba(174, 164, 136, 0.16);
+            border: 1px solid rgba(174, 164, 136, 0.65);
+            border-left: 4px solid #AEA488;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            font-size: 12.5px;
+            color: #1E2528;
+            line-height: 1.6;
+        }
+        .rules-banner strong {
+            color: #2B3A4C;
+            display: block;
+            margin-bottom: 2px;
+        }
+        .rules-banner ul {
+            margin: 0;
+            padding-left: 18px;
+        }
+
+        /* 申請類型切換（空間＋設備借用 vs 僅借用物品） */
+        .booking-type-switch {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: #EFEFED;
+            padding: 5px;
+            border-radius: 12px;
+            border: 1px solid #D1D1CD;
+            margin-bottom: 16px;
+        }
+        .type-option {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #484E50;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .type-option.active {
+            background: #2B3A4C;
+            color: #FFFFFF;
+            box-shadow: 0 2px 8px rgba(30, 37, 40, 0.2);
+        }
+
+        /* 表單間距精簡化，確保起訖時間完整顯示 */
+        .form-group {
+            margin-bottom: 13px !important;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #262F34;
+            margin-bottom: 5px;
+        }
+        .form-group select,
+        .form-group input[type="date"],
+        .form-group input[type="time"],
+        .form-group input[type="text"],
+        .form-group input[type="number"] {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid #ADABA4;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #101511;
+            background: #FFFFFF;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .form-group select:focus,
+        .form-group input:focus {
+            outline: none;
+            border-color: #485A74;
+            box-shadow: 0 0 0 3px rgba(72, 90, 116, 0.16);
         }
         .dept-box {
-            margin-top: 8px;
-            font-size: 13px;
-            color: #526370;
-            background: #f3f6f8;
-            padding: 8px 12px;
+            margin-top: 6px;
+            font-size: 12.5px;
+            color: #262F34;
+            background: #F4F4F1;
+            padding: 6px 12px;
             border-radius: 8px;
-            border: 1px solid #e2e8ec;
+            border: 1px solid #D1D1CD;
         }
         .time-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 14px;
+            gap: 12px;
         }
+
+        /* 物品借用與即時庫存列 */
         .item-list {
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            margin-top: 8px;
+            gap: 8px;
+            margin-top: 6px;
         }
         .item-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px 14px;
-            background: #f8fafb;
-            border: 1px solid #e5eaed;
+            padding: 8px 12px;
+            background: #F7F7F5;
+            border: 1px solid #D1D1CD;
             border-radius: 10px;
         }
         .item-left {
             display: flex;
             align-items: center;
-            gap: 10px;
-            font-size: 14px;
-            color: #2c353d;
+            gap: 9px;
+            font-size: 13.5px;
+            color: #1E2528;
+            cursor: pointer;
         }
         .item-left input[type="checkbox"] {
             width: 16px;
             height: 16px;
-            accent-color: #738493;
+            accent-color: #2B3A4C;
             cursor: pointer;
         }
         .item-stock {
             font-size: 12px;
-            color: #7a8792;
+            font-weight: 600;
+            color: #485A74;
+        }
+        .item-stock.out-of-stock {
+            color: #8c4a4a;
         }
         .item-qty {
-            width: 68px !important;
-            padding: 6px 8px !important;
+            width: 64px !important;
+            padding: 5px 6px !important;
             text-align: center;
             font-size: 13px !important;
         }
         .custom-item-section {
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px dashed #dce3e6;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #ADABA4;
         }
         .custom-item-row {
             display: flex;
@@ -166,46 +300,96 @@
         }
         .custom-item-name {
             flex: 1;
-            padding: 8px 12px !important;
+            padding: 7px 10px !important;
             font-size: 13px !important;
         }
         .btn-add-custom {
-            background: #eef2f4;
-            color: #4a555e;
-            border: 1px solid #cbd4d8;
-            padding: 7px 14px;
+            background: #F3F3F0;
+            color: #262F34;
+            border: 1px solid #ADABA4;
+            padding: 6px 12px;
             border-radius: 8px;
-            font-size: 13px;
-            font-weight: bold;
+            font-size: 12.5px;
+            font-weight: 700;
             cursor: pointer;
             transition: all 0.2s;
         }
         .btn-add-custom:hover {
-            background: #e2e8ec;
-            color: #2c353d;
+            background: #2B3A4C;
+            color: #FFFFFF;
+            border-color: #2B3A4C;
         }
         .btn-remove-custom {
             background: #f4eaea;
-            color: #8c5a5a;
+            color: #8c4a4a;
             border: 1px solid #e0caca;
-            padding: 7px 10px;
+            padding: 6px 10px;
             border-radius: 8px;
             font-size: 12px;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
         }
+
+        .btn-primary {
+            width: 100%;
+            padding: 11px 20px;
+            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%) !important;
+            color: #FFFFFF !important;
+            border: 1px solid #485A74 !important;
+            border-radius: 999px !important;
+            font-size: 14.5px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(30, 37, 40, 0.2);
+            transition: all 0.25s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #485A74 0%, #2B3A4C 100%) !important;
+            border-color: #AEA488 !important;
+            transform: translateY(-1px);
+        }
+
+        /* 右側：教室一週佔用狀況 */
         .schedule-filter {
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 10px;
             align-items: flex-end;
-            margin-bottom: 20px;
+            margin-bottom: 12px;
         }
         .schedule-filter .form-group {
-            margin-bottom: 0;
+            margin-bottom: 0 !important;
             flex: 1;
-            min-width: 170px;
+            min-width: 155px;
         }
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 12px;
+            color: #262F34;
+            margin-bottom: 14px;
+            padding: 7px 12px;
+            background: #F4F4F1;
+            border-radius: 8px;
+            border: 1px solid #D1D1CD;
+        }
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+        }
+        .dot-course { background-color: #485A74; }
+        .dot-approved { background-color: #2B3A4C; }
+        .dot-pending { background-color: #AEA488; }
+
         .event-list {
             display: flex;
             flex-direction: column;
@@ -215,83 +399,130 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 13px 16px;
+            padding: 12px 14px;
             border-radius: 12px;
-            background: #f8fafb;
-            border: 1px solid #e6ecee;
-            border-left: 4px solid #738493;
+            background: #F7F7F5;
+            border: 1px solid #D1D1CD;
+            border-left: 4px solid #AEA488;
+        }
+        .event-item.is-approved {
+            border-left-color: #2B3A4C;
+            background: rgba(43, 58, 76, 0.05);
         }
         .event-item.is-course {
-            border-left-color: #8a9eab;
-            background: #f3f6f8;
+            border-left-color: #485A74;
+            background: rgba(72, 90, 116, 0.08);
         }
         .event-time {
             font-size: 13px;
-            font-weight: bold;
-            color: #738493;
+            font-weight: 700;
+            color: #2B3A4C;
         }
         .event-title {
             font-size: 14px;
-            font-weight: bold;
-            color: #2c353d;
-            margin-top: 3px;
+            font-weight: 700;
+            color: #1E2528;
+            margin-top: 2px;
         }
         .event-meta {
             font-size: 12px;
-            color: #64727d;
+            color: #484E50;
             margin-top: 2px;
         }
+
+        /* 高對比空檔提示框與一鍵套用按鈕 */
+        .empty-slot-card {
+            text-align: center;
+            background: rgba(209, 209, 205, 0.35);
+            border: 1.5px dashed #787A78;
+            border-radius: 12px;
+            padding: 24px 18px;
+            color: #1E2528;
+        }
+        .empty-slot-card p {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1E2528;
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+        .btn-apply-slot {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: #2B3A4C;
+            color: #FFFFFF;
+            border: 1px solid #AEA488;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn-apply-slot:hover {
+            background: #1E2528;
+            transform: translateY(-1px);
+        }
+
+        /* 狀態徽章 */
         .badge {
             display: inline-block;
             padding: 4px 10px;
             border-radius: 999px;
             font-size: 12px;
-            font-weight: bold;
+            font-weight: 700;
+            white-space: nowrap;
         }
-        .badge-pending { background: #eef2f4; color: #738493; border: 1px solid #cbd4d8; }
-        .badge-approved { background: #e6efec; color: #47685f; border: 1px solid #c3d5cf; }
-        .badge-rejected { background: #f4eaea; color: #8c5a5a; border: 1px solid #e0caca; }
-        .badge-course { background: #e8eef2; color: #526370; }
+        .badge-pending { background: rgba(174, 164, 136, 0.26); color: #5c5338; border: 1px solid #AEA488; }
+        .badge-approved { background: rgba(43, 58, 76, 0.14); color: #2B3A4C; border: 1px solid #485A74; }
+        .badge-rejected { background: #f4eaea; color: #8c4a4a; border: 1px solid #e0caca; }
+        .badge-course { background: #262F34; color: #D1D1CD; }
+
         .btn-sm {
             padding: 6px 12px;
             border-radius: 8px;
             font-size: 12px;
-            font-weight: bold;
+            font-weight: 700;
             cursor: pointer;
             border: none;
-            transition: background 0.2s;
+            transition: all 0.2s;
         }
-        .btn-approve { background: #738493; color: #ffffff; }
-        .btn-approve:hover { background: #5c6b78; }
-        .btn-reject { background: #8a9eab; color: #ffffff; }
-        .btn-reject:hover { background: #738493; }
+        .btn-approve { background: #2B3A4C; color: #FFFFFF; }
+        .btn-approve:hover { background: #1E2528; }
+        .btn-reject { background: #787A78; color: #FFFFFF; }
+        .btn-reject:hover { background: #484E50; }
         .btn-cancel {
-            background: #ffffff;
-            border: 1px solid #cbd4d8;
-            color: #64727d;
+            background: #FFFFFF;
+            border: 1px solid #ADABA4;
+            color: #484E50;
         }
         .btn-cancel:hover {
             background: #f4eaea;
             border-color: #e0caca;
-            color: #8c5a5a;
+            color: #8c4a4a;
         }
         .handover-select {
             padding: 6px 8px;
-            border: 1px solid #dce3e6;
+            border: 1px solid #ADABA4;
             border-radius: 8px;
             font-size: 12px;
-            background: #ffffff;
-            color: #2c353d;
+            background: #FFFFFF;
+            color: #101511;
         }
         .table-box {
-            box-shadow: 0 4px 20px rgba(44, 53, 61, 0.04) !important;
-            border: 1px solid #e6ecee !important;
+            background: #FFFFFF;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(16, 21, 17, 0.06) !important;
+            border: 1px solid #D1D1CD !important;
+            overflow-x: auto;
         }
         .empty-msg {
             text-align: center;
-            color: #7a8792;
-            padding: 28px;
+            color: #484E50;
+            padding: 24px;
             font-size: 14px;
+            font-weight: 600;
         }
     </style>
 </head>
@@ -299,19 +530,16 @@
 
     <nav class="navbar">
         <a href="index.html" class="brand"><img src="photoes/1.png" alt="管院小幫手" class="brand-logo"></a>
-        <div class="nav-right">
-            <a href="index.html" class="btn-nav-outline">← 返回服務總覽</a>
-            <span id="welcome-text">載入中...</span>
-            <span id="role-badge" class="role-badge">User</span>
-            <button class="btn-logout" onclick="logout()">登出</button>
-        </div>
+        <div class="nav-right" id="nav-auth-area"></div>
     </nav>
 
     <main class="container">
         <div class="page-header">
-            <span class="module-eyebrow">MODULE 02 · 預約申請</span>
-            <h1>空間與物品預約借用</h1>
-            <p>線上申請借用研討室、教室鑰匙、無線投影筆與筆記型電腦，即時追蹤審核進度。</p>
+            <div>
+                
+                <h1>空間與物品預約借用</h1>
+                <p>線上申請借用研討室、教室鑰匙、無線投影筆與筆記型電腦，即時比對空檔與審核進度。</p>
+            </div>
         </div>
 
         <div class="tab-bar">
@@ -321,14 +549,34 @@
         </div>
 
         <section id="tab-apply" class="two-col-grid">
+            <!-- 左欄：借用申請單 -->
             <div class="panel-card">
                 <h2>填寫借用申請單</h2>
-                <p class="panel-sub">系統將自動比對教室排課與現有預約，避免時段衝突</p>
+                <p class="panel-sub">選擇借用類型與時段，右側將自動同步顯示教室排程狀況</p>
+
+                <!-- 借用規則與審核提醒 -->
+                <div class="rules-banner">
+                    <strong>借用規範與審核流程提醒</strong>
+                    <ul>
+                        <li>申請送出後為「待審核」狀態，需經系辦管理員核准後方可憑證領用鑰匙與設備。</li>
+                        <li>請至少提前 1 日提出申請，單次借用以 4 小時為原則；如需取消請於審核前辦理。</li>
+                    </ul>
+                </div>
+
+                <!-- 借用類型切換（空間＋設備 vs 僅借用物品） -->
+                <div class="booking-type-switch">
+                    <button type="button" class="type-option active" id="mode-room-btn" onclick="setBookingMode('room')">
+                        空間＋設備借用
+                    </button>
+                    <button type="button" class="type-option" id="mode-item-btn" onclick="setBookingMode('item_only')">
+                        僅借用物品 / 器材
+                    </button>
+                </div>
 
                 <form id="booking-form">
-                    <div class="form-group">
+                    <div class="form-group" id="room-select-group">
                         <label for="room-select">借用空間 / 教室</label>
-                        <select id="room-select" required>
+                        <select id="room-select">
                             <option value="">載入教室清單中...</option>
                         </select>
                         <div id="room-dept-display" class="dept-box">管理單位：載入中...</div>
@@ -356,13 +604,13 @@
                     </div>
 
                     <div class="form-group">
-                        <label>同時借用物品（選填，每間教室限借 1 副鑰匙）</label>
+                        <label id="items-section-label">同時借用物品（選填，依所選時段顯示剩餘數量）</label>
                         <div class="item-list" id="items-container">
                             <div class="empty-msg">載入物品清單中...</div>
                         </div>
 
                         <div class="custom-item-section">
-                            <button type="button" class="btn-add-custom" onclick="addCustomItemRow()">＋ 新增其他要借的東西</button>
+                            <button type="button" class="btn-add-custom" onclick="addCustomItemRow()">＋ 新增其他要借的物品</button>
                             <div id="custom-items-container"></div>
                         </div>
                     </div>
@@ -371,9 +619,10 @@
                 </form>
             </div>
 
+            <!-- 右欄：教室一週佔用狀況 -->
             <div class="panel-card">
                 <h2>教室一週佔用狀況</h2>
-                <p class="panel-sub">同步顯示「已排定課程」與「已申請借用」時段</p>
+                <p class="panel-sub">已自動同步左側所選教室與日期（亦可在此手動切換檢視其他教室）</p>
 
                 <div class="schedule-filter">
                     <div class="form-group">
@@ -381,9 +630,16 @@
                         <select id="schedule-room" onchange="loadRoomSchedule()"></select>
                     </div>
                     <div class="form-group">
-                        <label for="schedule-week-start">起始日期（一週）</label>
+                        <label for="schedule-week-start">起始日期（該週週一）</label>
                         <input type="date" id="schedule-week-start" onchange="loadRoomSchedule()">
                     </div>
+                </div>
+
+                <!-- 時段顏色圖例 -->
+                <div class="legend-bar">
+                    <span class="legend-item"><span class="legend-dot dot-course"></span>已排定課程</span>
+                    <span class="legend-item"><span class="legend-dot dot-approved"></span>已核准借用</span>
+                    <span class="legend-item"><span class="legend-dot dot-pending"></span>審核中預約</span>
                 </div>
 
                 <div id="schedule-list" class="event-list">
@@ -392,13 +648,14 @@
             </div>
         </section>
 
+        <!-- 我的借用紀錄 -->
         <section id="tab-my" class="hidden">
             <div class="table-box">
                 <table>
                     <thead>
                         <tr>
                             <th>申請編號</th>
-                            <th>借用教室</th>
+                            <th>借用項目 / 教室</th>
                             <th>管理單位</th>
                             <th>借用日期與時段</th>
                             <th>借用物品</th>
@@ -415,13 +672,14 @@
             </div>
         </section>
 
+        <!-- 管理員審核與領用管理 -->
         <section id="tab-admin" class="hidden">
             <div class="table-box">
                 <table>
                     <thead>
                         <tr>
                             <th>申請人</th>
-                            <th>借用教室</th>
+                            <th>借用項目 / 教室</th>
                             <th>管理單位</th>
                             <th>借用日期與時段</th>
                             <th>借用物品</th>
@@ -451,23 +709,91 @@
 
         const roleName = currentUser.role || (currentUser.role_id === 1 ? 'Admin' : currentUser.role_id === 2 ? 'Teacher' : 'User');
         const isAdmin = roleName === 'Admin' || currentUser.role_id === 1;
+        const displayName = currentUser.username || '使用者';
 
-        document.getElementById('welcome-text').innerHTML = `您好，<strong>${currentUser.username || '使用者'}</strong>`;
-        document.getElementById('role-badge').textContent = roleName;
+        // 渲染導覽列右側（返回總覽 + 您好使用者 + 最右側放大版大頭貼與下拉選單）
+        const navAuthArea = document.getElementById('nav-auth-area');
+        if (navAuthArea) {
+            const avatarContent = currentUser.avatar_url
+                ? `<img src="${currentUser.avatar_url}" alt="大頭貼" class="nav-avatar-img">`
+                : `<span class="nav-avatar-initial">${displayName.charAt(0)}</span>`;
+
+            navAuthArea.innerHTML = `
+                <a href="index.html" class="btn-nav-outline">← 返回服務總覽</a>
+                <div class="nav-user-menu">
+                    <div class="nav-user-info">
+                        <span class="nav-greeting">您好，<strong>${displayName}</strong></span>
+                        <span class="nav-role-badge">${roleName}</span>
+                    </div>
+                    <div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">
+                        ${avatarContent}
+                    </div>
+                    <div class="nav-dropdown-card">
+                        <div class="dropdown-header">
+                            <span class="dropdown-header-name">${displayName}</span>
+                            <span class="dropdown-header-role">目前身分：${roleName}</span>
+                        </div>
+                        <a href="profile.html" class="dropdown-item">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            <span>個人檔案與帳號設定</span>
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" class="dropdown-item is-logout" onclick="logout()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            <span>登出系統</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
 
         if (isAdmin) {
             document.getElementById('admin-tab-btn').classList.remove('hidden');
         }
 
-        const today = new Date();
-        const formatDate = (d) => d.toISOString().split('T')[0];
-        document.getElementById('booking-date').value = formatDate(today);
+        const formatDate = (d) => {
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
 
-        const monday = new Date(today);
-        const day = monday.getDay();
-        const diff = monday.getDate() - day + (day === 0 ? -6 : 1);
-        monday.setDate(diff);
-        document.getElementById('schedule-week-start').value = formatDate(monday);
+        const getMondayOfWeek = (dateStr) => {
+            const d = new Date(dateStr + 'T00:00:00');
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            d.setDate(diff);
+            return formatDate(d);
+        };
+
+        const today = new Date();
+        const todayStr = formatDate(today);
+        document.getElementById('booking-date').value = todayStr;
+        document.getElementById('schedule-week-start').value = getMondayOfWeek(todayStr);
+
+        let currentBookingMode = 'room'; // 'room' 或 'item_only'
+        let allRoomsData = [];
+
+        function setBookingMode(mode) {
+            currentBookingMode = mode;
+            const roomBtn = document.getElementById('mode-room-btn');
+            const itemBtn = document.getElementById('mode-item-btn');
+            const roomGroup = document.getElementById('room-select-group');
+            const itemsLabel = document.getElementById('items-section-label');
+
+            if (mode === 'item_only') {
+                roomBtn.classList.remove('active');
+                itemBtn.classList.add('active');
+                roomGroup.classList.add('hidden');
+                itemsLabel.textContent = '勾選借用物品 / 器材（必填，依所選時段顯示剩餘數量）';
+            } else {
+                itemBtn.classList.remove('active');
+                roomBtn.classList.add('active');
+                roomGroup.classList.remove('hidden');
+                itemsLabel.textContent = '同時借用物品（選填，每間教室限借 1 副鑰匙）';
+            }
+            refreshItemsStock();
+        }
 
         function addCustomItemRow() {
             const container = document.getElementById('custom-items-container');
@@ -488,14 +814,11 @@
             document.getElementById('tab-apply').classList.add('hidden');
             document.getElementById('tab-my').classList.add('hidden');
             document.getElementById('tab-admin').classList.add('hidden');
-
             document.getElementById(`tab-${tabName}`).classList.remove('hidden');
 
             if (tabName === 'my') loadMyBookings();
             if (tabName === 'admin' && isAdmin) loadAdminBookings();
         }
-
-        let allRoomsData = [];
 
         function updateRoomDeptDisplay(roomId) {
             const room = allRoomsData.find(r => String(r.id) === String(roomId));
@@ -505,38 +828,53 @@
             }
         }
 
-        async function loadItemsForRoom(roomId) {
+        /* 動態依「模式、教室、日期、起訖時間」載入即時剩餘庫存 */
+        async function refreshItemsStock() {
             const itemsContainer = document.getElementById('items-container');
-            if (!roomId) {
-                itemsContainer.innerHTML = '<div class="empty-msg">請先選擇教室</div>';
-                return;
+            const roomId = document.getElementById('room-select').value;
+            const dateVal = document.getElementById('booking-date').value;
+            const startVal = document.getElementById('start-time').value;
+            const endVal = document.getElementById('end-time').value;
+
+            const params = new URLSearchParams();
+            if (currentBookingMode === 'room' && roomId) {
+                params.set('room_id', roomId);
             }
+            if (dateVal && startVal && endVal) {
+                params.set('date', dateVal);
+                params.set('start_time', startVal);
+                params.set('end_time', endVal);
+            }
+
             try {
-                const res = await fetch(`${API_BASE}/items?room_id=${roomId}`);
+                const res = await fetch(`${API_BASE}/items?${params.toString()}`);
                 const itemsData = await res.json();
                 const items = itemsData.items || [];
 
                 if (items.length === 0) {
-                    itemsContainer.innerHTML = '<div class="empty-msg">此教室無預設可借用物品，可使用下方按鈕新增</div>';
+                    itemsContainer.innerHTML = '<div class="empty-msg">目前無預設可借用物品，可使用下方按鈕新增</div>';
                     return;
                 }
 
                 itemsContainer.innerHTML = items.map(item => {
                     const isKey = item.name.includes('鑰匙');
-                    const maxLimit = isKey ? 1 : item.total_quantity;
-                    const stockLabel = isKey
-                        ? '(每間教室限借 1 副)'
-                        : `(全院總庫存 ${item.total_quantity})`;
+                    const avail = item.available_quantity !== undefined ? item.available_quantity : item.total_quantity;
+                    const maxLimit = isKey ? Math.min(1, avail) : avail;
+                    const outOfStock = avail <= 0;
+
+                    const stockLabel = outOfStock
+                        ? '(該時段已借完)'
+                        : (isKey ? `(剩餘 ${avail} 副，限借 1 副)` : `(該時段剩餘 ${avail} / 總數 ${item.total_quantity})`);
 
                     return `
                         <div class="item-row">
                             <label class="item-left">
-                                <input type="checkbox" class="item-check" data-id="${item.id}">
+                                <input type="checkbox" class="item-check" data-id="${item.id}" ${outOfStock ? 'disabled' : ''}>
                                 <span>${item.name}</span>
-                                <span class="item-stock">${stockLabel}</span>
+                                <span class="item-stock ${outOfStock ? 'out-of-stock' : ''}">${stockLabel}</span>
                             </label>
                             <input type="number" class="item-qty" id="qty-${item.id}"
-                                min="1" max="${maxLimit}" value="1" ${isKey ? 'readonly' : ''} disabled>
+                                min="1" max="${Math.max(1, maxLimit)}" value="1" ${isKey ? 'readonly' : ''} disabled>
                         </div>
                     `;
                 }).join('');
@@ -550,6 +888,41 @@
             } catch (err) {
                 itemsContainer.innerHTML = '<div class="empty-msg">載入物品失敗</div>';
             }
+        }
+
+        /* 左側選擇教室或日期時，自動同步右側「一週佔用狀況」並更新物品庫存 */
+        function syncLeftToRight() {
+            const leftRoom = document.getElementById('room-select').value;
+            const leftDate = document.getElementById('booking-date').value;
+
+            if (leftRoom) {
+                document.getElementById('schedule-room').value = leftRoom;
+                updateRoomDeptDisplay(leftRoom);
+            }
+            if (leftDate) {
+                document.getElementById('schedule-week-start').value = getMondayOfWeek(leftDate);
+            }
+            loadRoomSchedule();
+            refreshItemsStock();
+        }
+
+        /* 右側空檔卡片一鍵套用回左側申請單 */
+        function applyScheduleToForm() {
+            const rightRoom = document.getElementById('schedule-room').value;
+            const rightDate = document.getElementById('schedule-week-start').value;
+
+            if (currentBookingMode === 'item_only') {
+                setBookingMode('room');
+            }
+            if (rightRoom) {
+                document.getElementById('room-select').value = rightRoom;
+                updateRoomDeptDisplay(rightRoom);
+            }
+            if (rightDate) {
+                document.getElementById('booking-date').value = rightDate;
+            }
+            refreshItemsStock();
+            document.getElementById('booking-date').focus();
         }
 
         async function initOptions() {
@@ -570,17 +943,12 @@
                     roomSelect.innerHTML = optionsHtml;
                     scheduleRoomSelect.innerHTML = optionsHtml;
 
-                    updateRoomDeptDisplay(roomSelect.value);
+                    roomSelect.addEventListener('change', syncLeftToRight);
+                    document.getElementById('booking-date').addEventListener('change', syncLeftToRight);
+                    document.getElementById('start-time').addEventListener('change', refreshItemsStock);
+                    document.getElementById('end-time').addEventListener('change', refreshItemsStock);
 
-                    roomSelect.addEventListener('change', () => {
-                        scheduleRoomSelect.value = roomSelect.value;
-                        updateRoomDeptDisplay(roomSelect.value);
-                        loadRoomSchedule();
-                        loadItemsForRoom(roomSelect.value);
-                    });
-
-                    loadRoomSchedule();
-                    loadItemsForRoom(roomSelect.value);
+                    syncLeftToRight();
                 }
             } catch (err) {
                 alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。');
@@ -588,11 +956,13 @@
         }
 
         async function loadRoomSchedule() {
-            const roomId = document.getElementById('schedule-room').value;
+            const roomSelect = document.getElementById('schedule-room');
+            const roomId = roomSelect.value;
+            const roomLabel = roomSelect.options[roomSelect.selectedIndex]?.text || '該教室';
             const startDate = document.getElementById('schedule-week-start').value;
             if (!roomId || !startDate) return;
 
-            const startObj = new Date(startDate);
+            const startObj = new Date(startDate + 'T00:00:00');
             const endObj = new Date(startObj);
             endObj.setDate(startObj.getDate() + 6);
             const endDate = formatDate(endObj);
@@ -604,20 +974,29 @@
                 const events = data.events || [];
 
                 if (events.length === 0) {
-                    listEl.innerHTML = `<div class="empty-msg">${startDate} 至 ${endDate} 期間無課程或預約佔用，皆可申請！</div>`;
+                    listEl.innerHTML = `
+                        <div class="empty-slot-card">
+                            <p>${roomLabel}<br>${startDate} 至 ${endDate} 期間無課程或預約佔用，皆可申請！</p>
+                            <button type="button" class="btn-apply-slot" onclick="applyScheduleToForm()">
+                                套用此教室與日期至左側申請單
+                            </button>
+                        </div>
+                    `;
                     return;
                 }
 
                 listEl.innerHTML = events.map(ev => {
                     const isCourse = ev.source === 'course';
+                    const isApproved = ev.status === 'approved';
+                    const itemClass = isCourse ? 'is-course' : (isApproved ? 'is-approved' : '');
                     const badgeHtml = isCourse
-                        ? '<span class="badge badge-course">正式排課</span>'
-                        : (ev.status === 'approved'
+                        ? '<span class="badge badge-course">已排定課程</span>'
+                        : (isApproved
                             ? '<span class="badge badge-approved">已核准借用</span>'
                             : '<span class="badge badge-pending">審核中預約</span>');
 
                     return `
-                        <div class="event-item ${isCourse ? 'is-course' : ''}">
+                        <div class="event-item ${itemClass}">
                             <div>
                                 <div class="event-time">${ev.date} &nbsp; ${ev.start_time} - ${ev.end_time}</div>
                                 <div class="event-title">${ev.title}</div>
@@ -634,14 +1013,20 @@
 
         document.getElementById('booking-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const room_id = parseInt(document.getElementById('room-select').value, 10);
+            const room_id = currentBookingMode === 'room'
+                ? parseInt(document.getElementById('room-select').value, 10)
+                : null;
             const booking_date = document.getElementById('booking-date').value;
             const start_time = document.getElementById('start-time').value;
             const end_time = document.getElementById('end-time').value;
             const purpose = document.getElementById('purpose').value.trim();
 
-            if (!room_id || !booking_date || !start_time || !end_time || !purpose) {
-                alert('請完整填寫教室、日期、起訖時間與借用事由');
+            if (!booking_date || !start_time || !end_time || !purpose) {
+                alert('請完整填寫日期、起訖時間與借用事由');
+                return;
+            }
+            if (currentBookingMode === 'room' && !room_id) {
+                alert('請選擇借用空間或教室');
                 return;
             }
 
@@ -661,6 +1046,11 @@
                 }
             });
 
+            if (currentBookingMode === 'item_only' && items.length === 0 && custom_items.length === 0) {
+                alert('純借用物品模式請至少勾選或新增一項借用物品');
+                return;
+            }
+
             try {
                 const res = await fetch(`${API_BASE}/bookings`, {
                     method: 'POST',
@@ -668,6 +1058,7 @@
                     body: JSON.stringify({
                         user_id: currentUser.id || currentUser.user_id || null,
                         username: currentUser.username || '',
+                        booking_mode: currentBookingMode,
                         room_id,
                         booking_date,
                         start_time,
@@ -687,11 +1078,8 @@
                 alert(data.message);
                 document.getElementById('purpose').value = '';
                 document.getElementById('custom-items-container').innerHTML = '';
-                document.querySelectorAll('.item-check').forEach(chk => {
-                    chk.checked = false;
-                    document.getElementById(`qty-${chk.dataset.id}`).disabled = true;
-                });
                 loadRoomSchedule();
+                refreshItemsStock();
             } catch (err) {
                 alert('伺服器連線異常，送出失敗');
             }
@@ -710,7 +1098,8 @@
 
         async function loadMyBookings() {
             try {
-                const queryParam = currentUser.id ? `?user_id=${currentUser.id}` : '';
+                const uid = currentUser.id || currentUser.user_id;
+                const queryParam = uid ? `?user_id=${uid}` : '';
                 const res = await fetch(`${API_BASE}/bookings${queryParam}`);
                 const data = await res.json();
                 const tbody = document.getElementById('my-bookings-tbody');
@@ -725,14 +1114,14 @@
                     const itemsText = b.items.length > 0
                         ? b.items.map(i => `${i.name} ×${i.quantity}`).join('、')
                         : '無';
-                    const commentHtml = b.admin_comment ? `<div style="font-size:12px; color:#64727d; margin-top:4px;">備註：${b.admin_comment}</div>` : '';
+                    const commentHtml = b.admin_comment ? `<div style="font-size:12px; color:#484E50; margin-top:4px;">備註：${b.admin_comment}</div>` : '';
 
                     return `
                         <tr>
                             <td>#${b.id}</td>
                             <td><strong>${b.room_name}</strong></td>
                             <td>${b.department || '管理學院'}</td>
-                            <td>${b.booking_date}<br><span style="font-size:12px; color:#64727d;">${b.start_time} - ${b.end_time}</span></td>
+                            <td>${b.booking_date}<br><span style="font-size:12px; color:#484E50;">${b.start_time} - ${b.end_time}</span></td>
                             <td>${itemsText}</td>
                             <td>${b.purpose}</td>
                             <td>${statusMap[b.status] || b.status}${commentHtml}</td>
@@ -753,7 +1142,8 @@
         async function cancelBooking(bookingId) {
             if (!confirm('確定要取消這筆借用申請嗎？')) return;
             try {
-                const queryParam = currentUser.id ? `?user_id=${currentUser.id}` : '';
+                const uid = currentUser.id || currentUser.user_id;
+                const queryParam = uid ? `?user_id=${uid}` : '';
                 const res = await fetch(`${API_BASE}/bookings/${bookingId}${queryParam}`, {
                     method: 'DELETE'
                 });
@@ -784,14 +1174,14 @@
                     const itemsText = b.items.length > 0
                         ? b.items.map(i => `${i.name} ×${i.quantity}`).join('、')
                         : '無';
-                    const commentHtml = b.admin_comment ? `<div style="font-size:12px; color:#64727d; margin-top:4px;">意見：${b.admin_comment}</div>` : '';
+                    const commentHtml = b.admin_comment ? `<div style="font-size:12px; color:#484E50; margin-top:4px;">意見：${b.admin_comment}</div>` : '';
 
                     return `
                         <tr>
                             <td><strong>${b.username}</strong></td>
                             <td><strong>${b.room_name}</strong></td>
                             <td>${b.department || '管理學院'}</td>
-                            <td>${b.booking_date}<br><span style="font-size:12px; color:#64727d;">${b.start_time} - ${b.end_time}</span></td>
+                            <td>${b.booking_date}<br><span style="font-size:12px; color:#484E50;">${b.start_time} - ${b.end_time}</span></td>
                             <td>${itemsText}</td>
                             <td>${b.purpose}</td>
                             <td>${statusMap[b.status] || b.status}${commentHtml}</td>
@@ -859,7 +1249,7 @@
 
         function logout() {
             localStorage.removeItem('user');
-            window.location.reload();
+            window.location.href = 'index.html';
         }
 
         initOptions();

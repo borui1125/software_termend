@@ -16,6 +16,34 @@
             --danger-bg: #f7e6e4;
             --ok: #738493;
         }
+
+        /* 統一導覽列與「返回服務總覽」按鈕樣式 */
+        .navbar {
+            background-color: rgba(255, 255, 255, 0.96) !important;
+            border-bottom: 1px solid #D1D1CD !important;
+        }
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .btn-nav-outline {
+            background: #FFFFFF;
+            border: 1px solid #ADABA4;
+            color: #262F34;
+            padding: 7px 15px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+        .btn-nav-outline:hover {
+            border-color: #2B3A4C;
+            background-color: #2B3A4C;
+            color: #FFFFFF;
+        }
+
         .page { max-width: 1320px; margin: 0 auto; padding: 28px 24px 56px; }
 
         /* 頁首：標題在左，主要操作在右 */
@@ -152,7 +180,7 @@
 </head>
 <body>
     <nav class="navbar">
-        <a href="index.html" class="brand">管院小幫手</a>
+        <a href="index.html" class="brand"><img src="photoes/1.png" alt="管院小幫手" class="brand-logo"></a>
         <div class="nav-right" id="nav-auth-area"></div>
     </nav>
 
@@ -318,13 +346,11 @@
         const WEEK = "日一二三四五六";
 
         let calendar, allCourses = [], conflicts = [], conflictIds = new Set();
-        let holidays = [], holMap = new Map();   // 日期 → [放假名稱]
-        // 學生選課狀態：單堂選課、選整門課、我的課表、我的衝堂
+        let holidays = [], holMap = new Map();
         let selectedIds = new Set(), followKeys = new Set(), myCourses = [], myPairs = [], myClash = new Map();
         const fkey = c => `${c.course_name}|${c.teacher_id}`;
         const isMine = c => selectedIds.has(c.id) || followKeys.has(fkey(c));
         const filter = { room: "", teacher: "", status: "", mine: false };
-        // 衝突標記：學生只看自己課表的衝堂；老師只看自己的課；管理員看全部
         const isBad = c => isStudent ? myClash.has(c.id)
             : isAdmin ? conflictIds.has(c.id)
             : (c.teacher_id === myId && conflictIds.has(c.id));
@@ -332,10 +358,6 @@
         const canMove = c => isAdmin || (isTeacher && isOwn(c));
         const statusText = c => c.status === "wish" ? "待排定" : "已排定";
 
-        /* ---------- 配色 ----------
-           學生、管理員：每一門課（課名＋老師）一種顏色；學生已選 = 深色實心、未選 = 淺色
-           老師：自己的課依課名上色，其他老師統一灰色
-           已排定 = 實線、待排定 = 虛線框、衝突 = 紅色內框 */
         const HUES = [212, 28, 152, 276, 338, 184, 46, 244, 94, 304, 16, 126];
         const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
         function swatch(idx) {
@@ -372,10 +394,36 @@
 
         /* ---------- 版面初始化 ---------- */
         function setupPage() {
-            $("nav-auth-area").innerHTML = `<span>您好，<strong>${esc(me.username)}</strong></span>
-                <span class="role-badge">${esc(role)}</span>
-                <a href="index.html" class="btn-nav">回首頁</a>
-                <button class="btn-logout" id="btn-logout">登出</button>`;
+            const avatarContent = me.avatar_url
+                ? `<img src="${esc(me.avatar_url)}" alt="大頭貼" class="nav-avatar-img">`
+                : `<span class="nav-avatar-initial">${esc((me.username || "U").charAt(0))}</span>`;
+
+            $("nav-auth-area").innerHTML = `
+                <a href="index.html" class="btn-nav-outline">← 返回服務總覽</a>
+                <div class="nav-user-menu">
+                    <div class="nav-user-info">
+                        <span class="nav-greeting">您好，<strong>${esc(me.username)}</strong></span>
+                        <span class="nav-role-badge">${esc(role)}</span>
+                    </div>
+                    <div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">
+                        ${avatarContent}
+                    </div>
+                    <div class="nav-dropdown-card">
+                        <div class="dropdown-header">
+                            <span class="dropdown-header-name">${esc(me.username)}</span>
+                            <span class="dropdown-header-role">目前身分：${esc(role)}</span>
+                        </div>
+                        <a href="profile.html" class="dropdown-item">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            <span>個人檔案與帳號設定</span>
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" class="dropdown-item is-logout" id="btn-logout">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            <span>登出系統</span>
+                        </button>
+                    </div>
+                </div>`;
             $("btn-logout").onclick = () => { localStorage.removeItem("user"); localStorage.removeItem("currentUser"); location.href = "index.html"; };
 
             $("role-hint").textContent = isAdmin ? "管理員：可新增、指派所有課程，直接在日曆上拖拉調整時間；休假日可在「休假日管理」設定。"
@@ -441,7 +489,6 @@
             computeMine();
             refresh();
         }
-        /* 我的課表 = 單堂選的 + 選整門課的所有場次；時間重疊的兩堂課互相記錄 */
         function computeMine() {
             myCourses = allCourses.filter(isMine)
                 .sort((x, y) => (x.course_date + x.start_time).localeCompare(y.course_date + y.start_time));
@@ -477,7 +524,6 @@
         const visibleConflicts = () => isAdmin ? conflicts : myConflicts();
         const pendingScope = () => allCourses.filter(c => c.status === "wish" && (isAdmin || isOwn(c)));
 
-        /* 未排定提醒：老師／管理員 */
         function renderNotice() {
             const box = $("notice"), list = canEdit ? pendingScope() : [];
             if (!list.length) { box.classList.add("hidden"); return; }
@@ -566,7 +612,7 @@
             el.style.boxShadow = shadows.join(",");
             el.style.cursor = canMove(c) ? "grab" : "pointer";
             const hol = holMap.get(c.course_date);
-            el.title = `${c.course_name}\n${c.course_date} ${c.start_time}–${c.end_time}\n${c.room_code || "未指定教室"}　${c.teacher_name || ""}` +
+            el.title = `${c.course_name}\n${c.course_date} ${c.start_time}–${c.end_time}\n${c.room_code || "未指定教室"} ${c.teacher_name || ""}` +
                 (!isStudent ? "\n" + statusText(c) : "") + (c.series_id ? "\n每週固定課程" : "") +
                 (isBad(c) ? "\n⚠ 時間衝突" : "") + (hol ? "\n📅 放假日：" + hol.join("、") : "");
         }
@@ -579,13 +625,12 @@
                     <div class="item-title">${esc(c.course_name)}${statusBadge(c)}${c.series_id && canEdit ? '<span class="badge series">每週</span>' : ""}
                         ${isBad(c) ? '<span class="badge bad">衝突</span>' : ""}${holBadge(c)}${studentBadges(c)}</div>
                     <div class="item-meta">${esc(c.course_date)}（${WEEK[new Date(c.course_date + "T12:00:00").getDay()]}）${esc(c.start_time)}–${esc(c.end_time)}<br>
-                        ${esc(c.room_code || "未指定教室")}${isAdmin || !canEdit ? "　" + esc(c.teacher_name || "") : ""}</div>
+                        ${esc(c.room_code || "未指定教室")}${isAdmin || !canEdit ? " " + esc(c.teacher_name || "") : ""}</div>
                 </button>`).join("")
                 : `<div class="empty">${canEdit ? "目前沒有課程。<br>點右上角「新增課程」或「一鍵新增每週課程」開始登記。" : "目前沒有老師排定的課程。"}</div>`;
             $("body-list").querySelectorAll(".item").forEach(b => b.onclick = () => focusCourse(+b.dataset.id));
         }
 
-        // 學生看到的課都是已排定的；老師與管理員看完整狀態
         function statusBadge(c) {
             if (isStudent) return "";
             return `<span class="badge ${c.status === "wish" ? "wish" : ""}">${statusText(c)}</span>`;
@@ -607,8 +652,8 @@
                 const clash = myClash.get(c.id) || [];
                 return `<button class="item${clash.length ? " conflict" : ""}" data-id="${c.id}" style="--stripe:${courseStyle(c).sw.line}">
                     <div class="item-title">${esc(c.course_name)}${holBadge(c)}${studentBadges(c)}</div>
-                    <div class="item-meta">${esc(c.course_date)}　${esc(c.start_time)}–${esc(c.end_time)}<br>
-                        ${esc(c.room_code || "未指定教室")}　${esc(c.teacher_name || "")}</div>
+                    <div class="item-meta">${esc(c.course_date)} ${esc(c.start_time)}–${esc(c.end_time)}<br>
+                        ${esc(c.room_code || "未指定教室")} ${esc(c.teacher_name || "")}</div>
                     ${clash.length ? `<div class="item-warn">⚠ 與「${clash.map(esc).join("」、「")}」時間重疊</div>` : ""}
                 </button>`;
             }).join("")
@@ -623,7 +668,7 @@
             $("body-conf").innerHTML = list.length ? list.map((c, i) => `
                 <button class="item conflict" data-i="${i}">
                     <div class="item-title">${esc(c.description)}</div>
-                    <div class="item-meta">${esc(c.date)}　${esc(c.time)}<br>${esc(c.reason)}</div>
+                    <div class="item-meta">${esc(c.date)} ${esc(c.time)}<br>${esc(c.reason)}</div>
                 </button>`).join("")
                 : '<div class="empty">目前沒有時間衝突。<br>排課都很順利。</div>';
             $("body-conf").querySelectorAll(".item").forEach(b => b.onclick = () => {
@@ -683,7 +728,7 @@
             $("btn-schedule").classList.toggle("hidden", !c);
             if (c) $("btn-schedule").textContent = c.status === "wish" ? "排定這堂課" : "取消排定";
             const note = c ? [(!isAdmin ? "目前狀態：" + statusText(c) + (c.status === "wish" ? "（確認沒有衝突後，可按「排定這堂課」）" : "") : ""),
-                c.series_id ? `這是每週固定課程（共 ${allCourses.filter(x => x.series_id === c.series_id).length} 堂）` : ""].filter(Boolean).join("　") : "";
+                c.series_id ? `這是每週固定課程（共 ${allCourses.filter(x => x.series_id === c.series_id).length} 堂）` : ""].filter(Boolean).join(" ") : "";
             $("status-line").classList.toggle("hidden", !note);
             $("status-line").textContent = note;
             refreshFormWarn();
@@ -933,7 +978,7 @@
                     const mark = (isBad(c) ? "⚠ " : "") + (isStudent && isMine(c) ? "✓ " : "");
                     if (arg.view.type === "dayGridMonth")
                         return { html: `<div class="ev-line">${mark}<b>${esc(c.start_time)}</b> ${esc(c.course_name)}</div>` };
-                    const who = isOwn(c) && !isStudent ? "" : "　" + esc(c.teacher_name || "");
+                    const who = isOwn(c) && !isStudent ? "" : " " + esc(c.teacher_name || "");
                     return { html: `<div class="ev-title">${mark}${esc(c.course_name)}</div>
                         <div class="ev-sub">${esc(c.room_code || "未指定教室")}${who}</div>` };
                 },
@@ -982,6 +1027,6 @@
             try { await loadRefs(); await loadAll(); }
             catch (e) { toast(e.message + "（請確認後端已啟動）", true); }
         });
-</script>
+    </script>
 </body>
 </html>
