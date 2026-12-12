@@ -3,7 +3,7 @@
 
 管理學院服務平台，包含空間查詢、場地與物品借用、課程排課及帳號管理。
 
-## 啟動後端
+## 1.啟動後端
 
 需要安裝 Python 和 PostgreSQL。
 
@@ -21,7 +21,7 @@
 
 後端啟動後，API 位於 `http://127.0.0.1:5000`；可開啟 `http://127.0.0.1:5000/api/health` 確認狀態。
 
-## 開啟首頁與前端
+## 2.開啟首頁與前端
 
 啟動後端後，可直接使用瀏覽器開啟：
 
@@ -36,34 +36,24 @@ python -m http.server 5500 --directory frontend
 ```
 
 使用瀏覽器開啟 `http://127.0.0.1:5500/index.html`。使用前請先啟動後端及 PostgreSQL。
-
 | 頁面 | 用途 |
 | --- | --- |
 | `index.html` | 首頁；登入後選擇功能模組 |
-<img width="200" height="361" alt="b" src="https://github.com/user-attachments/assets/3f5644d9-8ba3-41da-9fc3-099c2e047199" />
 | `login.html` | 登入或註冊帳號 |
-<img width="187" height="256" alt="f" src="https://github.com/user-attachments/assets/cf279823-1d3b-481c-a3a0-bdf81c8a6985" />
-
 | `searchings.html` | 瀏覽空間資訊與借用前須知 |
-<img width="265" height="343" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
-
-
 | `bookings.html` | 申請教室／物品借用及查看借用狀況 |
-<img width="265" height="331" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
-
-
 | `courses.html` | 查詢與管理課程排程 |
-<img width="228" height="317" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
-
 | `admin_users.html` | 管理帳號與角色（管理員使用） |
-
-
-
-## SQL 匯入與匯出
+<img width="300" height="361" alt="b" src="https://github.com/user-attachments/assets/3f5644d9-8ba3-41da-9fc3-099c2e047199" />
+<img width="300" height="356" alt="f" src="https://github.com/user-attachments/assets/cf279823-1d3b-481c-a3a0-bdf81c8a6985" />
+<img width="300" height="353" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
+<img width="300" height="341" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
+<img width="300" height="347" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
+## 3.SQL 匯入與匯出
 
 `database_init.sql` 是資料表建立及初始資料 SQL。建立資料庫後，在專案根目錄執行：
 
-## 1.匯出資料庫結構及資料至 SQL 檔：
+## 3.1.匯出資料庫結構及資料至 SQL 檔：
 方法1 powershell:
 
 psql -U postgres -d software_termend -f database_init.sql
@@ -72,7 +62,7 @@ psql -U postgres -d software_termend -f database_init.sql
 
 打開pgAdmin4後，點開Servers，右鍵Database，右鍵create，再點擊Database，輸入名字"database_init"，新增完成後右鍵database_init，點擊Query Tool的Open File，選擇資料夾中的database_init.sql檔案，再按下上方的Execute script或F5即可成功匯入sql檔案。
 
-## 2.匯出資料庫結構及資料至 SQL 檔：
+## 3.2.匯出資料庫結構及資料至 SQL 檔：
 方法1 powershell:
 
 pg_dump -U postgres -d software_termend -f database_export.sql
@@ -81,3 +71,5 @@ pg_dump -U postgres -d software_termend -f database_export.sql
 Format：Plain
 Filename：例如 database_init.sql，按下Backup，完成後就會產生database_init.sql。
 
+## 4.組員分工
+112213077卓柏睿 |
