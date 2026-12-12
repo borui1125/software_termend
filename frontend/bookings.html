@@ -446,7 +446,8 @@
         const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
 
         if (!currentUser) {
-            window.location.href = 'login.html?redirect=bookings.html';
+            const redirectTarget = `bookings.html${window.location.search}`;
+            window.location.href = `login.html?${new URLSearchParams({ redirect: redirectTarget })}`;
         }
 
         const roleName = currentUser.role || (currentUser.role_id === 1 ? 'Admin' : currentUser.role_id === 2 ? 'Teacher' : 'User');
@@ -560,15 +561,21 @@
 
                 const roomSelect = document.getElementById('room-select');
                 const scheduleRoomSelect = document.getElementById('schedule-room');
+                const requestedRoomId = new URLSearchParams(window.location.search).get('room_id');
+                const requestedRoom = allRoomsData.find(room => String(room.id) === requestedRoomId);
 
                 if (allRoomsData.length === 0) {
                     roomSelect.innerHTML = '<option value="">目前無可借用教室</option>';
                 } else {
                     const optionsHtml = allRoomsData.map(r =>
-                        `<option value="${r.id}">${r.name}（${r.capacity}人）</option>`
+                        `<option value="${r.id}" ${requestedRoom && String(r.id) === String(requestedRoom.id) ? 'selected' : ''}>${r.name}（${r.capacity}人）</option>`
                     ).join('');
                     roomSelect.innerHTML = optionsHtml;
                     scheduleRoomSelect.innerHTML = optionsHtml;
+
+                    if (requestedRoomId && !requestedRoom) {
+                        alert('所選教室目前無法借用，請重新選擇教室。');
+                    }
 
                     updateRoomDeptDisplay(roomSelect.value);
 

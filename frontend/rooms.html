@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>樓層與教室 - 管院小幫手</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="spatial-dashboard room-list-page">
+    <nav class="navbar">
+        <a href="index.html" class="brand"><img src="photoes/1.png" alt="管院小幫手" class="brand-logo"></a>
+        <div class="nav-right" id="nav-auth-area"></div>
+    </nav>
+
+    <main class="container">
+        <a class="rooms-back-link" href="searchings.html">← 返回空間與設備查詢</a>
+        <div class="header-text">
+            <h1 id="floor-title">樓層教室</h1>
+            <p>瀏覽各樓層教室資訊，並可隨時切換樓層。</p>
+        </div>
+
+        <nav class="room-floor-nav" aria-label="選擇教室樓層">
+            <a href="rooms.html?floor=2" data-floor="2">2 樓</a>
+            <a href="rooms.html?floor=3" data-floor="3">3 樓</a>
+            <a href="rooms.html?floor=4" data-floor="4">4 樓</a>
+        </nav>
+
+        <section id="room-list" class="room-list" aria-live="polite">
+            <p class="room-list-message">正在載入教室資料...</p>
+        </section>
+    </main>
+
+    <footer>管理學院 · 專屬服務入口</footer>
+
+    <script>
+        const userData = JSON.parse(localStorage.getItem('user') || 'null');
+        const navAuthArea = document.getElementById('nav-auth-area');
+
+        if (userData) {
+            const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
+            navAuthArea.innerHTML = `
+                <span>您好，<strong>${userData.username}</strong></span>
+                <span class="role-badge">${roleName}</span>
+                <button class="btn-logout" onclick="logout()">登出</button>
+            `;
+        } else {
+            navAuthArea.innerHTML = `
+                <a href="login.html" class="btn-nav">登入 / 註冊</a>
+            `;
+        }
+
+        function logout() {
+            localStorage.removeItem('user');
+            window.location.reload();
+        }
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function getRoomFloor(room) {
+            const savedFloor = String(room.floor || '').trim();
+            const savedFloorMatch = savedFloor.match(/^(?:第)?([234])(?:樓|層|F)?$/i);
+            if (savedFloorMatch) return savedFloorMatch[1];
+
+            const roomCodeMatch = String(room.room_code || '').match(/([234])\d{2}/);
+            return roomCodeMatch ? roomCodeMatch[1] : null;
+        }
+
+        const selectedFloor = new URLSearchParams(window.location.search).get('floor');
+        const floor = ['2', '3', '4'].includes(selectedFloor) ? selectedFloor : '2';
+        const floorTitle = document.getElementById('floor-title');
+        const roomList = document.getElementById('room-list');
+        floorTitle.textContent = `${floor} 樓教室`;
+
+        document.querySelectorAll('.room-floor-nav a').forEach(link => {
+            if (link.dataset.floor === floor) {
+                link.classList.add('active');
+                link.setAttribute('aria-current', 'page');
+            }
+        });
+
+        async function loadRooms() {
+            try {
+                const response = await fetch('http://127.0.0.1:5000/api/spaces');
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                if (!Array.isArray(data.rooms)) throw new Error('教室資料格式錯誤');
+
+                const rooms = data.rooms
+                    .filter(room => getRoomFloor(room) === floor)
+                    .sort((a, b) => String(a.room_code || '').localeCompare(String(b.room_code || ''), 'zh-TW', { numeric: true }));
+
+                if (rooms.length === 0) {
+                    roomList.innerHTML = '<p class="room-list-message">目前沒有此樓層的教室資料。</p>';
+                    return;
+                }
+
+                roomList.innerHTML = rooms.map(room => {
+                    const roomName = room.name || room.room_code || '未命名教室';
+                    return `
+                        <details class="room-info-card">
+                            <summary class="room-info-summary">
+                                <div class="room-info-heading">
+                                    <h2>${escapeHtml(roomName)}</h2>
+                                    ${room.room_code ? `<span>${escapeHtml(room.room_code)}</span>` : ''}
+                                </div>
+                                <p class="room-capacity">容納人數：${escapeHtml(room.capacity == null ? '未提供' : `${room.capacity} 人`)}</p>
+                                ${room.description ? `<p>${escapeHtml(room.description)}</p>` : ''}
+                                <p class="room-equipment"><strong>設備</strong>${room.equipment ? `：${escapeHtml(room.equipment)}` : '：未提供'}</p>
+                                <span class="room-open-hint">點選查看功能</span>
+                            </summary>
+                            <div class="room-actions">
+                                <a class="room-action-card" href="bookings.html?room_id=${encodeURIComponent(room.id)}">
+                                    <strong>租借</strong>
+                                    <span>前往空間與物品預約借用</span>
+                                </a>
+                                <a class="room-action-card" href="panorama.html">
+                                    <strong>教室 3D 全景</strong>
+                                    <span>開啟示範 360 度環景</span>
+                                </a>
+                            </div>
+                        </details>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('載入教室資料失敗：', error);
+                roomList.innerHTML = '<p class="room-list-message room-list-error">無法載入教室資料，請確認後端服務已啟動後重新整理。</p>';
+            }
+        }
+
+        loadRooms();
+    </script>
+</body>
+</html>
