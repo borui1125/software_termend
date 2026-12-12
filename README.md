@@ -49,6 +49,8 @@ python -m http.server 5500 --directory frontend
 <img width="300" height="353" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
 <img width="300" height="341" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
 <img width="300" height="347" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
+<img width="300" height="347" alt="螢幕擷取畫面 2026-12-12 232421" src="https://github.com/user-attachments/assets/3968056a-e060-475c-8349-6a1b730dd26c" />
+
 ## 3.SQL 匯入與匯出
 
 `database_init.sql` 是資料表建立及初始資料 SQL。建立資料庫後，在專案根目錄執行：
