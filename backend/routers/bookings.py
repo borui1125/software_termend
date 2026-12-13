@@ -103,10 +103,19 @@ def get_items():
         raw_items = cursor.fetchall()
         items = []
 
-        has_slot = bool(booking_date and start_time and end_time)
+        t_start = None
+        t_end = None
+        if booking_date and start_time and end_time:
+            try:
+                t_start = _parse_time(start_time)
+                t_end = _parse_time(end_time)
+            except ValueError:
+                t_start = None
+                t_end = None
+
         for item_id, name, total_qty in raw_items:
             used_qty = 0
-            if has_slot:
+            if booking_date and t_start and t_end:
                 cursor.execute(
                     """
                     SELECT COALESCE(SUM(bi.quantity), 0)
@@ -118,7 +127,7 @@ def get_items():
                       AND b.start_time < %s
                       AND b.end_time > %s
                     """,
-                    (item_id, booking_date, end_time, start_time),
+                    (item_id, booking_date, t_end, t_start),
                 )
                 used_qty = int(cursor.fetchone()[0] or 0)
 
@@ -182,7 +191,7 @@ def get_room_schedule():
                 "status": "scheduled",
             })
 
-        # 2. 查詢模組二「已通過與審核中預約」佔用
+        # 2. 查詢模組二「已通過與審核中預約」佔用（排除已退件 rejected）
         cursor.execute(
             """
             SELECT b.id, b.purpose, u.username, b.booking_date, b.start_time, b.end_time, b.status
@@ -271,7 +280,7 @@ def create_booking():
         if t_start >= t_end:
             return jsonify({"message": "結束時間必須晚於開始時間"}), 400
 
-        # 僅在「借用教室」模式下檢查教室時段衝突
+        # 僅在「借用教室」模式下檢查教室時段衝突（排除已退件 rejected）
         if not is_item_only:
             cursor.execute(
                 """
@@ -283,7 +292,7 @@ def create_booking():
                   AND start_time < %s
                   AND end_time > %s
                 """,
-                (room_id, booking_date, end_time_str, start_time_str),
+                (room_id, booking_date, t_end, t_start),
             )
             course_conflict = cursor.fetchone()
             if course_conflict:
@@ -301,7 +310,7 @@ def create_booking():
                   AND start_time < %s
                   AND end_time > %s
                 """,
-                (room_id, booking_date, end_time_str, start_time_str),
+                (room_id, booking_date, t_end, t_start),
             )
             booking_conflict = cursor.fetchone()
             if booking_conflict:
@@ -312,7 +321,7 @@ def create_booking():
         else:
             room_id = _get_or_create_virtual_room(cursor)
 
-        # 檢查預設物品庫存與鑰匙規則
+        # 檢查預設物品庫存與鑰匙規則（排除已退件 rejected）
         for item in valid_items:
             item_id = item.get("item_id")
             req_qty = int(item.get("quantity", 0))
@@ -349,7 +358,7 @@ def create_booking():
                   AND b.start_time < %s
                   AND b.end_time > %s
                 """,
-                (item_id, booking_date, end_time_str, start_time_str),
+                (item_id, booking_date, t_end, t_start),
             )
             used_qty = cursor.fetchone()[0]
             available_qty = total_qty - used_qty
@@ -366,7 +375,7 @@ def create_booking():
             VALUES (%s, %s, %s, %s, %s, %s, 'pending', 'none')
             RETURNING id
             """,
-            (user_id, room_id, booking_date, start_time_str, end_time_str, purpose),
+            (user_id, room_id, booking_date, t_start, t_end, purpose),
         )
         booking_id = cursor.fetchone()[0]
 
@@ -484,7 +493,7 @@ def list_bookings():
 
 @bookings_bp.route("/api/bookings/<int:booking_id>/review", methods=["PUT"])
 def review_booking(booking_id):
-    """管理員審核預約申請（通過前再次執行教室時段與器材庫存衝突檢查）"""
+    """管理員審核預約申請（通過前再次執行教室時段與器材庫存衝突檢查；退件時自動重置領用狀態）"""
     data = request.get_json() or {}
     new_status = data.get("status")
     admin_comment = (data.get("admin_comment") or "").strip()
@@ -576,11 +585,13 @@ def review_booking(booking_id):
         cursor.execute(
             """
             UPDATE bookings
-            SET status = %s, admin_comment = %s
+            SET status = %s,
+                admin_comment = %s,
+                handover_status = CASE WHEN %s = 'rejected' THEN 'none' ELSE handover_status END
             WHERE id = %s
             RETURNING id
             """,
-            (new_status, admin_comment, booking_id),
+            (new_status, admin_comment, new_status, booking_id),
         )
         conn.commit()
         return jsonify({"message": "審核狀態已更新"}), 200

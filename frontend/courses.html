@@ -180,7 +180,7 @@
 </head>
 <body>
     <nav class="navbar">
-        <a href="index.html" class="brand"><img src="photoes/1.png" alt="管院小幫手" class="brand-logo"></a>
+        <a href="index.html" class="brand"><img src="photoes/NCNU.png" alt="管院小幫手" class="brand-logo"></a>
         <div class="nav-right" id="nav-auth-area"></div>
     </nav>
 
@@ -188,7 +188,6 @@
         <div class="page-head">
             <div>
                 <h1>課程排課</h1>
-                <p id="role-hint"></p>
             </div>
             <div class="head-btns">
                 <button class="btn-sched hidden" id="btn-hol">休假日管理</button>
@@ -426,9 +425,6 @@
                 </div>`;
             $("btn-logout").onclick = () => { localStorage.removeItem("user"); localStorage.removeItem("currentUser"); location.href = "index.html"; };
 
-            $("role-hint").textContent = isAdmin ? "管理員：可新增、指派所有課程，直接在日曆上拖拉調整時間；休假日可在「休假日管理」設定。"
-                : isTeacher ? "老師：點日曆空白處登記時段，固定每週的課用「一鍵新增每週課程」；拖曳自己的課可調整時間，確認後按「排定」。"
-                : "學生：只會看到老師已排定的課。每門課一種顏色，點課程可加入單堂或選整門課；已選的課為深色，時間重疊會標紅框。";
             if (canEdit) ["btn-new", "btn-rec", "btn-schedule-all"].forEach(id => $(id).classList.remove("hidden"));
             if (isAdmin) {
                 document.querySelectorAll(".admin-only").forEach(e => e.classList.remove("hidden"));

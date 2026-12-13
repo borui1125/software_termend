@@ -1,4 +1,4 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 
 from routers.auth import auth_bp
@@ -6,8 +6,13 @@ from routers.spaces import spaces_bp
 from routers.bookings import bookings_bp
 from routers.courses import courses_bp
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="../frontend", static_url_path="")
 CORS(app)
+
+
+@app.route("/")
+def frontend_index():
+    return send_from_directory(app.static_folder, "index.html")
 
 # 註冊各模組藍圖
 app.register_blueprint(auth_bp)

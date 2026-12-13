@@ -8,7 +8,20 @@
     <style>
         /* =========================================================
            導覽列右側：文字層級 + 最右側放大版大頭貼 + Hover 下拉選單
+           （統一為莫蘭迪霧霾藍灰色系 #738493）
            ========================================================= */
+        body.home-page .navbar {
+            background-color: rgba(255, 255, 255, 0.96);
+            border-bottom: 1px solid #dce2e5;
+            padding: 14px 32px;
+        }
+
+        body.home-page .brand-logo {
+            max-width: 420px;
+            max-height: 68px;
+            mix-blend-mode: multiply;
+        }
+
         .nav-user-menu {
             position: relative;
             display: inline-flex;
@@ -17,7 +30,6 @@
             padding: 4px 0;
         }
 
-        /* 左側問候語與身分標籤（您好，使用者 > 身分標籤） */
         .nav-user-info {
             display: flex;
             flex-direction: column;
@@ -29,14 +41,14 @@
         .nav-greeting {
             font-size: 15.5px;
             font-weight: 600;
-            color: #262F34;
+            color: #333d45;
             letter-spacing: 0.3px;
         }
 
         .nav-greeting strong {
             font-size: 16px;
             font-weight: 800;
-            color: #1E2528;
+            color: #333d45;
         }
 
         .nav-role-badge {
@@ -44,12 +56,12 @@
             font-weight: 600;
             padding: 2px 8px;
             border-radius: 999px;
-            background-color: rgba(43, 58, 76, 0.12);
-            color: #485A74;
+            background-color: #eef2f4;
+            color: #5c6b78;
+            border: 1px solid #dce2e5;
             letter-spacing: 0.4px;
         }
 
-        /* 最右側放大版圓形大頭貼按鈕 */
         .nav-avatar-trigger {
             position: relative;
             display: inline-flex;
@@ -59,17 +71,17 @@
             height: 44px;
             border-radius: 50%;
             cursor: pointer;
-            border: 2px solid #AEA488;
-            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
-            box-shadow: 0 3px 10px rgba(16, 21, 17, 0.16);
+            border: 2px solid #b8c2ca;
+            background: linear-gradient(135deg, #738493 0%, #5c6b78 100%);
+            box-shadow: 0 3px 10px rgba(51, 61, 69, 0.14);
             transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
             overflow: hidden;
         }
 
         .nav-user-menu:hover .nav-avatar-trigger {
             transform: scale(1.04);
-            border-color: #2B3A4C;
-            box-shadow: 0 5px 14px rgba(16, 21, 17, 0.24);
+            border-color: #738493;
+            box-shadow: 0 5px 14px rgba(51, 61, 69, 0.22);
         }
 
         .nav-avatar-img {
@@ -80,14 +92,13 @@
         }
 
         .nav-avatar-initial {
-            color: #EAE6DA;
+            color: #ffffff;
             font-size: 18px;
             font-weight: 800;
             text-transform: uppercase;
             user-select: none;
         }
 
-        /* 下拉選單方塊（預設隱藏，游標移上大頭貼區塊時展開） */
         .nav-dropdown-card {
             position: absolute;
             top: calc(100% + 10px);
@@ -97,7 +108,7 @@
             border: 1px solid #dce2e5;
             border-radius: 14px;
             padding: 8px;
-            box-shadow: 0 12px 32px rgba(30, 37, 40, 0.16);
+            box-shadow: 0 12px 32px rgba(51, 61, 69, 0.14);
             opacity: 0;
             visibility: hidden;
             transform: translateY(-6px);
@@ -105,7 +116,6 @@
             z-index: 999;
         }
 
-        /* 透明橋接層：填補大頭貼與下方選單之間的 10px 空隙，避免游標下移時選單縮回 */
         .nav-dropdown-card::before {
             content: "";
             position: absolute;
@@ -123,10 +133,9 @@
             transform: translateY(0);
         }
 
-        /* 下拉選單頂部帳號摘要 */
         .dropdown-header {
             padding: 8px 12px 10px;
-            border-bottom: 1px solid #edf0f1;
+            border-bottom: 1px solid #dce2e5;
             margin-bottom: 6px;
         }
 
@@ -134,17 +143,16 @@
             display: block;
             font-size: 14px;
             font-weight: 700;
-            color: #1E2528;
+            color: #333d45;
         }
 
         .dropdown-header-role {
             display: block;
             font-size: 11.5px;
-            color: #64727d;
+            color: #55626c;
             margin-top: 2px;
         }
 
-        /* 下拉選單項目按鈕 */
         .dropdown-item {
             display: flex;
             align-items: center;
@@ -164,23 +172,106 @@
         }
 
         .dropdown-item:hover {
-            background-color: #f2f5f7;
-            color: #2B3A4C;
+            background-color: #eef2f4;
+            color: #5c6b78;
         }
 
         .dropdown-divider {
             height: 1px;
-            background-color: #edf0f1;
+            background-color: #dce2e5;
             margin: 6px 0;
         }
 
         .dropdown-item.is-logout {
-            color: #b43c28;
+            color: #b4534c;
         }
 
         .dropdown-item.is-logout:hover {
-            background-color: #fdf2f0;
-            color: #962d1b;
+            background-color: #f7e6e4;
+            color: #963c36;
+        }
+
+        /* =========================================================
+           輪播圖片框：圓角、陰影與底部漸層地標文字
+           ========================================================= */
+        body.home-page .photo-slider {
+            margin-bottom: 36px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(51, 61, 69, 0.08);
+            border: 1px solid #dce2e5;
+            background: #ffffff;
+        }
+
+        body.home-page .slider-frame {
+            position: relative;
+            aspect-ratio: 16 / 6.6;
+            min-height: 250px;
+            max-height: 460px;
+            border-radius: 0;
+            background: #eef2f4;
+        }
+
+        .slider-gradient-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to top,
+                rgba(36, 45, 53, 0.72) 0%,
+                rgba(36, 45, 53, 0.18) 38%,
+                transparent 70%
+            );
+            pointer-events: none;
+        }
+
+        .slider-caption-box {
+            position: absolute;
+            left: 24px;
+            bottom: 18px;
+            z-index: 2;
+            color: #ffffff;
+            pointer-events: none;
+        }
+
+        .slider-caption-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            padding: 3px 10px;
+            border-radius: 999px;
+            margin-bottom: 5px;
+        }
+
+        .slider-caption-title {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+
+        body.home-page .slider-arrow {
+            background: rgba(51, 61, 69, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            transition: background-color 0.2s ease, transform 0.2s ease;
+            z-index: 3;
+        }
+
+        body.home-page .slider-arrow:hover {
+            background: rgba(51, 61, 69, 0.85);
+            transform: scale(1.06);
+        }
+
+        body.home-page .slider-dots {
+            left: auto;
+            right: 24px;
+            bottom: 20px;
+            transform: none;
+            z-index: 3;
         }
 
         /* 管理員模式：自動切換為 2x2 田字對稱網格，消除 3+1 留白 */
@@ -191,25 +282,41 @@
             .grid.is-admin-grid {
                 grid-template-columns: 1fr !important;
             }
+            body.home-page .brand-logo {
+                max-width: 280px;
+                max-height: 54px;
+            }
+            .slider-caption-box {
+                left: 16px;
+                bottom: 14px;
+            }
+            body.home-page .slider-dots {
+                right: 16px;
+                bottom: 16px;
+            }
         }
     </style>
 </head>
 <body class="home-page">
 
     <nav class="navbar">
-        <a href="index.html" class="brand"><img src="photoes/1.png" alt="管院小幫手" class="brand-logo"></a>
+        <a href="index.html" class="brand"><img src="photoes/NCNU.png" alt="國立暨南國際大學" class="brand-logo"></a>
         <div class="nav-right" id="nav-auth-area"></div>
     </nav>
 
     <main class="container">
         <div class="header-text">
             <h1>管理學院整合服務平台</h1>
-            <p>空間導覽開放直接瀏覽；預約申請與排課系統需先登入帳號</p>
         </div>
 
         <section class="photo-slider" aria-label="管理學院圖片輪播">
             <div class="slider-frame">
                 <img id="slider-image" src="photoes/3.jpg" alt="管理學院外觀">
+                <div class="slider-gradient-overlay"></div>
+                <div class="slider-caption-box">
+                    <span class="slider-caption-badge">NCNU Management</span>
+                    <div class="slider-caption-title" id="slider-caption">管理學院大樓外觀</div>
+                </div>
             </div>
             <button class="slider-arrow slider-prev" type="button" aria-label="上一張照片">&#8249;</button>
             <button class="slider-arrow slider-next" type="button" aria-label="下一張照片">&#8250;</button>
@@ -258,6 +365,8 @@
     <footer>管理學院 · 專屬服務入口</footer>
 
     <script>
+        const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
         function enterModule(targetPage) {
             const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
             if (currentUser) {
@@ -269,6 +378,7 @@
 
         function logout() {
             localStorage.removeItem('user');
+            localStorage.removeItem('currentUser');
             window.location.reload();
         }
 
@@ -277,24 +387,24 @@
 
         if (userData && navAuthArea) {
             const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
-            const initial = (userData.username || 'U').charAt(0);
+            const initial = esc((userData.username || 'U').charAt(0));
             const avatarContent = userData.avatar_url
-                ? '<img src="' + userData.avatar_url + '" alt="大頭貼" class="nav-avatar-img">'
+                ? '<img src="' + esc(userData.avatar_url) + '" alt="大頭貼" class="nav-avatar-img">'
                 : '<span class="nav-avatar-initial">' + initial + '</span>';
 
             navAuthArea.innerHTML =
                 '<div class="nav-user-menu">' +
                     '<div class="nav-user-info">' +
-                        '<span class="nav-greeting">您好，<strong>' + userData.username + '</strong></span>' +
-                        '<span class="nav-role-badge">' + roleName + '</span>' +
+                        '<span class="nav-greeting">您好，<strong>' + esc(userData.username) + '</strong></span>' +
+                        '<span class="nav-role-badge">' + esc(roleName) + '</span>' +
                     '</div>' +
                     '<div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">' +
                         avatarContent +
                     '</div>' +
                     '<div class="nav-dropdown-card">' +
                         '<div class="dropdown-header">' +
-                            '<span class="dropdown-header-name">' + userData.username + '</span>' +
-                            '<span class="dropdown-header-role">目前身分：' + roleName + '</span>' +
+                            '<span class="dropdown-header-name">' + esc(userData.username) + '</span>' +
+                            '<span class="dropdown-header-role">目前身分：' + esc(roleName) + '</span>' +
                         '</div>' +
                         '<a href="profile.html" class="dropdown-item">' +
                             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>' +
@@ -319,14 +429,15 @@
         }
 
         const sliderImages = [
-            { src: 'photoes/3.jpg', alt: '管理學院外觀' },
-            { src: 'photoes/4.jpg', alt: '管理學院入口建築' },
-            { src: 'photoes/5.jpg', alt: '管理學院入口與綠樹' },
-            { src: 'photoes/6.jpg', alt: '管理學院演講廳' },
-            { src: 'photoes/7.jpg', alt: '管理學院櫻花草坪' }
+            { src: 'photoes/3.jpg', alt: '管理學院外觀', title: '管理學院大樓外觀' },
+            { src: 'photoes/4.jpg', alt: '管理學院入口建築', title: '管理學院入口建築' },
+            { src: 'photoes/5.jpg', alt: '管理學院入口與綠樹', title: '管理學院林蔭大道' },
+            { src: 'photoes/6.jpg', alt: '管理學院演講廳', title: '管理學院國際會議與演講廳' },
+            { src: 'photoes/7.jpg', alt: '管理學院櫻花草坪', title: '管理學院櫻花草坪景觀' }
         ];
 
         const sliderImage = document.getElementById('slider-image');
+        const sliderCaption = document.getElementById('slider-caption');
         const sliderDots = document.getElementById('slider-dots');
         let sliderIndex = 0;
         let sliderTimer;
@@ -348,6 +459,7 @@
                 window.setTimeout(function() {
                     sliderImage.src = image.src;
                     sliderImage.alt = image.alt;
+                    if (sliderCaption) sliderCaption.textContent = image.title;
                     sliderImage.classList.remove('is-changing');
                 }, 180);
 
