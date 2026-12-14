@@ -1,377 +1,403 @@
-from flask import Blueprint, jsonify, request
-from werkzeug.security import check_password_hash, generate_password_hash
+from datetime import datetime
+from flask import Blueprint, request, jsonify
 from db import get_conn
 
 auth_bp = Blueprint("auth", __name__)
 
+ROLE_MAP = {
+    1: "Admin",
+    2: "Teacher",
+    3: "User",
+}
 
+
+def get_current_user(cur):
+    """從請求標頭 X-User-Id 取得目前操作者資訊並驗證狀態"""
+    user_id = request.headers.get("X-User-Id")
+    if not user_id or not str(user_id).isdigit():
+        return None
+    cur.execute(
+        """
+        SELECT u.id, u.username, u.email, u.role_id, r.name AS role_name, u.status
+        FROM users u
+        LEFT JOIN roles r ON u.role_id = r.id
+        WHERE u.id = %s
+        """,
+        (int(user_id),),
+    )
+    row = cur.fetchone()
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "username": row[1],
+        "email": row[2],
+        "role_id": row[3],
+        "role": row[4] or ROLE_MAP.get(row[3], "User"),
+        "status": row[5],
+    }
+
+
+def require_admin(cur):
+    """驗證操作者必須為已通過審核的管理員"""
+    user = get_current_user(cur)
+    if not user or user["status"] != "approved" or user["role_id"] != 1:
+        return None
+    return user
+
+
+# ==========================================
+# 1. 使用者註冊（預設 pending 待審核 + 單一信箱限制）
+# ==========================================
+# ==========================================
+# 1. 使用者註冊（預設 pending 待審核 + 單一信箱限制）
+# ==========================================
 @auth_bp.route("/api/register", methods=["POST"])
 def register():
-    conn = None
-    cursor = None
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = (data.get("password") or "").strip()
+    phone = (data.get("phone") or "").strip()
+
+    # 讀取前端選擇的身分（僅允許 2=Teacher 或 3=User，禁止自行註冊為 1=Admin）
+    raw_role = data.get("role_id")
+    role_id = int(raw_role) if str(raw_role) in ("2", "3") else 3
+
+    if not username or not email or not password:
+        return jsonify({"error": "帳號名稱、電子信箱與密碼皆為必填欄位"}), 400
+
+    if len(password) < 6:
+        return jsonify({"error": "密碼長度至少需要 6 個字元"}), 400
+
+    if "@" not in email or "." not in email.split("@")[-1]:
+        return jsonify({"error": "請輸入有效的電子信箱格式"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        data = request.get_json(silent=True) or {}
-        username = (data.get("username") or "").strip()
-        email = (data.get("email") or "").strip()
-        password = data.get("password") or ""
-        role_id = int(data.get("role_id", 3))
-        if role_id not in (2, 3):
-            role_id = 3
+        # 檢查帳號名稱是否重複
+        cur.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(%s)", (username,))
+        if cur.fetchone():
+            return jsonify({"error": "此帳號名稱已被使用，請更換其他名稱"}), 409
 
-        if not username or not email or not password:
-            return jsonify({"message": "資料不完整，請填寫帳號、信箱與密碼"}), 400
+        # 檢查電子信箱是否已申請過帳號（一個郵件只能申請一個帳號）
+        cur.execute("SELECT id FROM users WHERE LOWER(email) = %s", (email,))
+        if cur.fetchone():
+            return jsonify({"error": "此電子信箱已被註冊，每個信箱僅限申請一組帳號"}), 409
 
-        conn = get_conn()
-        cursor = conn.cursor()
-
-        cursor.execute(
-            "SELECT id FROM users WHERE username = %s OR email = %s",
-            (username, email),
-        )
-        if cursor.fetchone():
-            return jsonify({"message": "帳號或信箱已存在"}), 400
-
-        password_hash = generate_password_hash(password)
-
-        cursor.execute(
+        # 新註冊帳號一律設為 pending（待管理員審核通過方可使用）
+        cur.execute(
             """
-            INSERT INTO users (username, email, password, role_id, status)
-            VALUES (%s, %s, %s, %s, 'approved')
+            INSERT INTO users (username, email, password, phone, role_id, status)
+            VALUES (%s, %s, %s, %s, %s, 'pending')
             RETURNING id, username, email, role_id, status
             """,
-            (username, email, password_hash, role_id),
+            (username, email, password, phone or None, role_id),
         )
-        created_user = cursor.fetchone()
+        new_user = cur.fetchone()
         conn.commit()
 
-        role_names = {1: "Admin", 2: "Teacher", 3: "User"}
         return jsonify({
-            "message": "註冊成功",
+            "message": "註冊申請已送出！您的帳號目前為「待審核」狀態，需經管理員核准後方可登入使用。",
             "user": {
-                "user_id": created_user[0],
-                "username": created_user[1],
-                "email": created_user[2],
-                "phone": "",
-                "avatar_url": "",
-                "role_id": created_user[3],
-                "role_name": role_names.get(created_user[3], "User"),
-                "role": role_names.get(created_user[3], "User"),
-                "status": created_user[4],
+                "id": new_user[0],
+                "username": new_user[1],
+                "email": new_user[2],
+                "role_id": new_user[3],
+                "role": ROLE_MAP.get(new_user[3], "User"),
+                "status": new_user[4],
             },
         }), 201
-
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": f"伺服器錯誤：{str(e)}"}), 500
+        conn.rollback()
+        return jsonify({"error": f"註冊失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
+# ==========================================
+# 2. 使用者登入（攔截未通過管理員審核的帳號）
+# ==========================================
 @auth_bp.route("/api/login", methods=["POST"])
 def login():
-    conn = None
-    cursor = None
+    data = request.get_json(silent=True) or {}
+    account = (data.get("username") or data.get("email") or "").strip()
+    password = (data.get("password") or "").strip()
+
+    if not account or not password:
+        return jsonify({"error": "請輸入帳號（或電子信箱）與密碼"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        data = request.get_json(silent=True) or {}
-        username = (data.get("username") or "").strip()
-        password = data.get("password") or ""
-
-        if not username or not password:
-            return jsonify({"message": "請輸入帳號與密碼"}), 400
-
-        conn = get_conn()
-        cursor = conn.cursor()
-
-        cursor.execute(
+        cur.execute(
             """
-            SELECT u.id, u.username, u.email, u.password, u.phone, u.avatar_url, u.role_id, r.name, u.status
+            SELECT u.id, u.username, u.email, u.password, u.role_id, r.name, u.status, u.phone, u.avatar_url
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
-            WHERE u.username = %s
+            WHERE LOWER(u.username) = LOWER(%s) OR LOWER(u.email) = LOWER(%s)
             """,
-            (username,),
+            (account, account),
         )
-        user = cursor.fetchone()
+        row = cur.fetchone()
 
-        if not user:
-            return jsonify({"message": "帳號或密碼錯誤"}), 401
+        if not row or row[3] != password:
+            return jsonify({"error": "帳號或密碼錯誤，請重新確認"}), 401
 
-        user_id, db_username, db_email, stored_password, phone, avatar_url, role_id, role_name, status = user
+        status = row[6]
+        if status == "pending":
+            return jsonify({
+                "error": "您的帳號尚未通過管理員審核，暫時無法使用系統，請耐心等候管理學院辦公室核准。",
+                "status": "pending",
+            }), 403
 
-        # 驗證密碼（相容加密密碼與預設測試帳號明碼）
-        if stored_password and (
-            stored_password.startswith("scrypt:") or stored_password.startswith("pbkdf2:")
-        ):
-            is_valid = check_password_hash(stored_password, password)
-        else:
-            is_valid = stored_password == password
+        if status == "rejected":
+            return jsonify({
+                "error": "您的帳號申請未通過管理員審核，無法登入系統。如有疑問請洽管理學院辦公室。",
+                "status": "rejected",
+            }), 403
 
-        if not is_valid:
-            return jsonify({"message": "帳號或密碼錯誤"}), 401
-
+        role_name = row[5] or ROLE_MAP.get(row[4], "User")
         return jsonify({
             "message": "登入成功",
             "user": {
-                "user_id": user_id,
-                "username": db_username,
-                "email": db_email,
-                "phone": phone or "",
-                "avatar_url": avatar_url or "",
-                "role_id": role_id,
-                "role_name": role_name,
+                "id": row[0],
+                "username": row[1],
+                "email": row[2],
+                "role_id": row[4],
                 "role": role_name,
                 "status": status,
+                "phone": row[7] or "",
+                "avatar_url": row[8] or "",
             },
-        }), 200
-
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": f"伺服器錯誤：{str(e)}"}), 500
+        })
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
 # ==========================================
-# 新增：個人資料、大頭照與密碼管理 API
+# 3. 取得 / 更新個人資料（profile.html）
 # ==========================================
-
-@auth_bp.route("/api/users/<int:user_id>/profile", methods=["GET"])
-def get_user_profile(user_id):
-    """取得個人完整資料（含電話與大頭照）"""
-    conn = None
-    cursor = None
+@auth_bp.route("/api/users/<int:target_id>", methods=["GET"])
+def get_user_profile(target_id):
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute(
+        cur.execute(
             """
-            SELECT u.id, u.username, u.email, u.phone, u.avatar_url, u.role_id, r.name
+            SELECT u.id, u.username, u.email, u.phone, u.avatar_url, u.role_id, r.name, u.status, u.created_at
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
             WHERE u.id = %s
             """,
-            (user_id,),
+            (target_id,),
         )
-        user = cursor.fetchone()
-        if not user:
-            return jsonify({"message": "找不到該使用者"}), 404
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"error": "找不到該使用者"}), 404
 
         return jsonify({
-            "user_id": user[0],
-            "username": user[1],
-            "email": user[2] or "",
-            "phone": user[3] or "",
-            "avatar_url": user[4] or "",
-            "role_id": user[5],
-            "role_name": user[6] or "User",
-        }), 200
-    except Exception as e:
-        return jsonify({"message": f"伺服器錯誤：{str(e)}"}), 500
+            "id": row[0],
+            "username": row[1],
+            "email": row[2],
+            "phone": row[3] or "",
+            "avatar_url": row[4] or "",
+            "role_id": row[5],
+            "role": row[6] or ROLE_MAP.get(row[5], "User"),
+            "status": row[7],
+            "created_at": row[8].strftime("%Y-%m-%d %H:%M") if row[8] else "",
+        })
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
-@auth_bp.route("/api/users/<int:user_id>/profile", methods=["PUT"])
-def update_user_profile(user_id):
-    """更新個人基本資訊與大頭照"""
-    conn = None
-    cursor = None
+@auth_bp.route("/api/users/<int:target_id>", methods=["PUT"])
+def update_user_profile(target_id):
+    data = request.get_json(silent=True) or {}
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        data = request.get_json(silent=True) or {}
-        username = (data.get("username") or "").strip()
-        email = (data.get("email") or "").strip()
-        phone = (data.get("phone") or "").strip()
-        avatar_url = data.get("avatar_url") or ""
+        operator = get_current_user(cur)
+        if not operator or (operator["id"] != target_id and operator["role_id"] != 1):
+            return jsonify({"error": "無權限修改此帳號資料"}), 403
 
-        if not username or not email:
-            return jsonify({"message": "使用者名稱與 Email 不可為空"}), 400
+        cur.execute("SELECT id, email FROM users WHERE id = %s", (target_id,))
+        existing = cur.fetchone()
+        if not existing:
+            return jsonify({"error": "找不到該使用者"}), 404
 
-        conn = get_conn()
-        cursor = conn.cursor()
+        new_email = (data.get("email") or existing[1]).strip().lower()
+        new_phone = (data.get("phone") or "").strip()
+        new_avatar = data.get("avatar_url")
+        new_password = (data.get("password") or "").strip()
 
-        # 檢查帳號或 Email 是否與其他使用者重複
-        cursor.execute(
-            "SELECT id FROM users WHERE (username = %s OR email = %s) AND id != %s",
-            (username, email, user_id),
-        )
-        if cursor.fetchone():
-            return jsonify({"message": "此使用者名稱或 Email 已被其他帳號使用"}), 400
+        # 若有修改信箱，一樣檢查單一信箱唯一性
+        if new_email != existing[1].lower():
+            cur.execute("SELECT id FROM users WHERE LOWER(email) = %s AND id != %s", (new_email, target_id))
+            if cur.fetchone():
+                return jsonify({"error": "此電子信箱已被其他帳號使用，每個信箱僅限綁定一組帳號"}), 409
 
-        cursor.execute(
-            """
-            UPDATE users
-            SET username = %s, email = %s, phone = %s, avatar_url = %s
-            WHERE id = %s
-            """,
-            (username, email, phone, avatar_url, user_id),
-        )
-        conn.commit()
-        return jsonify({"message": "個人資料已更新"}), 200
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": f"更新失敗：{str(e)}"}), 500
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
-
-
-@auth_bp.route("/api/users/<int:user_id>/password", methods=["PUT"])
-def change_user_password(user_id):
-    """修改密碼（相容加密密碼與預設明碼驗證）"""
-    conn = None
-    cursor = None
-    try:
-        data = request.get_json(silent=True) or {}
-        old_password = data.get("old_password") or ""
-        new_password = data.get("new_password") or ""
-
-        if len(new_password) < 4:
-            return jsonify({"message": "新密碼長度至少需 4 個字元"}), 400
-
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute("SELECT password FROM users WHERE id = %s", (user_id,))
-        row = cursor.fetchone()
-
-        if not row:
-            return jsonify({"message": "找不到使用者"}), 404
-
-        stored_password = row[0]
-        if stored_password and (
-            stored_password.startswith("scrypt:") or stored_password.startswith("pbkdf2:")
-        ):
-            is_valid = check_password_hash(stored_password, old_password)
+        if new_password:
+            if len(new_password) < 6:
+                return jsonify({"error": "新密碼長度至少需要 6 個字元"}), 400
+            cur.execute(
+                """
+                UPDATE users
+                SET email = %s, phone = %s, avatar_url = COALESCE(%s, avatar_url), password = %s
+                WHERE id = %s
+                """,
+                (new_email, new_phone or None, new_avatar, new_password, target_id),
+            )
         else:
-            is_valid = stored_password == old_password
+            cur.execute(
+                """
+                UPDATE users
+                SET email = %s, phone = %s, avatar_url = COALESCE(%s, avatar_url)
+                WHERE id = %s
+                """,
+                (new_email, new_phone or None, new_avatar, target_id),
+            )
 
-        if not is_valid:
-            return jsonify({"message": "目前密碼輸入錯誤"}), 401
-
-        new_hash = generate_password_hash(new_password)
-        cursor.execute(
-            "UPDATE users SET password = %s WHERE id = %s",
-            (new_hash, user_id),
-        )
         conn.commit()
-        return jsonify({"message": "密碼修改成功，下次請使用新密碼登入"}), 200
+        return jsonify({"message": "個人資料已更新"})
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": f"伺服器錯誤：{str(e)}"}), 500
+        conn.rollback()
+        return jsonify({"error": f"更新失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
 # ==========================================
-# 原有管理員帳號管理 API
+# 4. 管理員專區：帳號列表、審核通過/退件、權限調整、刪除（admin_users.html）
 # ==========================================
-
-@auth_bp.route("/api/users", methods=["GET"])
 @auth_bp.route("/api/admin/users", methods=["GET"])
-def list_users():
-    """管理員取得所有帳號清單"""
-    conn = None
-    cursor = None
+def admin_list_users():
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute(
+        if not require_admin(cur):
+            return jsonify({"error": "僅限管理員存取帳號管理功能"}), 403
+
+        cur.execute(
             """
-            SELECT u.id, u.username, u.email, u.role_id, r.name, u.status, u.created_at
+            SELECT u.id, u.username, u.email, u.phone, u.role_id, r.name, u.status, u.created_at
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
-            ORDER BY u.id ASC
+            ORDER BY
+                CASE u.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+                u.id ASC
             """
         )
-        rows = cursor.fetchall()
-        users = [
-            {
-                "user_id": row[0],
+        users = []
+        for row in cur.fetchall():
+            users.append({
+                "id": row[0],
                 "username": row[1],
                 "email": row[2],
-                "role_id": row[3],
-                "role_name": row[4],
-                "status": row[5],
-                "created_at": row[6].strftime("%Y-%m-%d %H:%M") if row[6] else "",
-            }
-            for row in rows
-        ]
-        return jsonify({"users": users}), 200
-    except Exception as e:
-        return jsonify({"message": str(e)}), 500
+                "phone": row[3] or "",
+                "role_id": row[4],
+                "role": row[5] or ROLE_MAP.get(row[4], "User"),
+                "status": row[6],
+                "created_at": row[7].strftime("%Y-%m-%d %H:%M") if row[7] else "",
+            })
+        return jsonify(users)
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
-@auth_bp.route("/api/users/<int:user_id>", methods=["PUT"])
-def update_user(user_id):
-    """調整帳號角色"""
-    conn = None
-    cursor = None
+@auth_bp.route("/api/admin/users/<int:target_id>/status", methods=["PUT"])
+def admin_update_user_status(target_id):
+    data = request.get_json(silent=True) or {}
+    new_status = (data.get("status") or "").strip()
+    if new_status not in ("approved", "rejected", "pending"):
+        return jsonify({"error": "無效的審核狀態"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        data = request.get_json(silent=True) or {}
-        role_id = data.get("role_id")
+        admin_user = require_admin(cur)
+        if not admin_user:
+            return jsonify({"error": "僅限管理員執行帳號審核"}), 403
 
-        conn = get_conn()
-        cursor = conn.cursor()
+        if admin_user["id"] == target_id and new_status != "approved":
+            return jsonify({"error": "無法停用目前正在登入的管理員帳號"}), 400
 
-        if role_id not in (1, 2, 3, "1", "2", "3"):
-            return jsonify({"message": "無效的角色"}), 400
-
-        cursor.execute(
-            "UPDATE users SET role_id = %s, status = 'approved' WHERE id = %s",
-            (int(role_id), user_id),
-        )
+        cur.execute("UPDATE users SET status = %s WHERE id = %s RETURNING username", (new_status, target_id))
+        updated = cur.fetchone()
+        if not updated:
+            return jsonify({"error": "找不到該使用者"}), 404
 
         conn.commit()
-        return jsonify({"message": "帳號角色已更新"}), 200
+        label = {"approved": "已核准通過", "rejected": "已退件停用", "pending": "已重設為待審核"}[new_status]
+        return jsonify({"message": f"帳號「{updated[0]}」{label}"})
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": str(e)}), 500
+        conn.rollback()
+        return jsonify({"error": f"審核操作失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
-@auth_bp.route("/api/users/<int:user_id>", methods=["DELETE"])
-def delete_user(user_id):
-    conn = None
-    cursor = None
+@auth_bp.route("/api/admin/users/<int:target_id>/role", methods=["PUT"])
+def admin_update_user_role(target_id):
+    data = request.get_json(silent=True) or {}
+    role_id = data.get("role_id")
+    if role_id not in (1, 2, 3):
+        return jsonify({"error": "無效的角色編號（1=管理員, 2=教師, 3=一般使用者）"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        admin_user = require_admin(cur)
+        if not admin_user:
+            return jsonify({"error": "僅限管理員調整使用者角色"}), 403
+
+        if admin_user["id"] == target_id and role_id != 1:
+            return jsonify({"error": "無法移除自己目前登入帳號的管理員權限"}), 400
+
+        cur.execute("UPDATE users SET role_id = %s WHERE id = %s RETURNING username", (role_id, target_id))
+        updated = cur.fetchone()
+        if not updated:
+            return jsonify({"error": "找不到該使用者"}), 404
+
         conn.commit()
-        return jsonify({"message": "帳號已刪除"}), 200
+        return jsonify({"message": f"已將「{updated[0]}」的角色調整為 {ROLE_MAP[role_id]}"})
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": str(e)}), 500
+        conn.rollback()
+        return jsonify({"error": f"角色更新失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
+
+
+@auth_bp.route("/api/admin/users/<int:target_id>", methods=["DELETE"])
+def admin_delete_user(target_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        admin_user = require_admin(cur)
+        if not admin_user:
+            return jsonify({"error": "僅限管理員刪除帳號"}), 403
+
+        if admin_user["id"] == target_id:
+            return jsonify({"error": "無法刪除目前正在登入的管理員帳號"}), 400
+
+        cur.execute("DELETE FROM users WHERE id = %s RETURNING username", (target_id,))
+        deleted = cur.fetchone()
+        if not deleted:
+            return jsonify({"error": "找不到該使用者"}), 404
+
+        conn.commit()
+        return jsonify({"message": f"已刪除帳號「{deleted[0]}」"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"刪除失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()

@@ -1281,3 +1281,529 @@ a.room-action-card:focus-visible {
     background-color: #f7e6e4;
     color: #963c36;
 }
+/* ==========================================================================
+   NCNU Management College — Editorial Theme & Shared Components (Isolated)
+   ========================================================================== */
+/* ==========================================================================
+   Editorial UI Drawer, Modals & Tokens (附加於最底部，不覆蓋既有樣式)
+   ========================================================================== */
+/* ==========================================================================
+   Editorial Quiet-Luxury UI & Shared Modules (附加於最底部，不覆蓋第一模組樣式)
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;800&display=swap');
+
+:root {
+    /* 精品學術雜誌色票：85% 暖紙白與灰階 + 12% 墨岩深藍 + 3% 霧面香檳古銅 */
+    --ed-bg-ivory: #FAF8F5;
+    --ed-surface-warm: #F4F1EC;
+    --ed-navy: #1E293B;
+    --ed-navy-deep: #0F172A;
+    --ed-gold: #A6895B;
+    --ed-gold-light: #E8DEC8;
+    --ed-ink: #1E242B;
+    --ed-ink-muted: #646D7A;
+    --ed-border: #E4DFD7;
+    --ed-border-strong: #D1C9BC;
+
+    /* 向下相容 bookings / courses / profile / admin_users 的變數命名 */
+    --navy-midnight: #0F172A;
+    --navy-royal: #1E293B;
+    --navy-academy: #334155;
+    --ivory-paper: #FAF8F5;
+    --ivory-light: #FFFFFF;
+    --ivory-card: #FFFFFF;
+    --amber-gold: #A6895B;
+    --amber-gold-dark: #8A6F45;
+    --ink-primary: #1E242B;
+    --ink-secondary: #475569;
+    --ink-muted: #646D7A;
+    --border-hairline: #E4DFD7;
+    --border-strong: #D1C9BC;
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --shadow-editorial: 0 8px 24px rgba(15, 23, 42, 0.04);
+    --transition-smooth: all 0.22s ease;
+
+    --font-editorial-serif: 'Noto Serif TC', Georgia, serif;
+    --font-serif: 'Noto Serif TC', Georgia, serif;
+    --font-editorial-sans: 'Plus Jakarta Sans', 'Noto Sans TC', "Microsoft JhengHei", sans-serif;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* 左上角三條線漢堡選單與側邊抽屜 */
+.ed-nav-wrapper {
+    position: fixed;
+    top: 18px;
+    left: 20px;
+    z-index: 1200;
+}
+
+.ed-hamburger-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid var(--ed-border);
+    background-color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: var(--transition-smooth);
+}
+
+.ed-hamburger-btn:hover {
+    border-color: var(--ed-navy);
+    background-color: var(--ed-navy);
+}
+
+.ed-hamburger-btn span {
+    display: block;
+    width: 18px;
+    height: 1.8px;
+    background-color: var(--ed-navy);
+    border-radius: 2px;
+    transition: var(--transition-smooth);
+}
+
+.ed-hamburger-btn:hover span {
+    background-color: #FFFFFF;
+}
+
+.ed-nav-drawer {
+    position: absolute;
+    top: 52px;
+    left: 0;
+    width: 276px;
+    background-color: #FFFFFF;
+    border: 1px solid var(--ed-border);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: var(--transition-smooth);
+}
+
+.ed-nav-wrapper.open .ed-nav-drawer {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.ed-nav-brand {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ed-border);
+    margin-bottom: 12px;
+}
+
+.ed-nav-kicker {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ed-gold);
+    margin-bottom: 2px;
+}
+
+.ed-nav-title {
+    font-family: var(--font-editorial-serif);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ed-navy);
+}
+
+.ed-nav-user-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background-color: var(--ed-bg-ivory);
+    border: 1px solid var(--ed-border);
+    font-size: 13px;
+    color: var(--ed-ink);
+    margin-bottom: 12px;
+}
+
+.ed-nav-role-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background-color: var(--ed-surface-warm);
+    color: var(--ed-navy);
+    border: 1px solid var(--ed-border-strong);
+}
+
+.ed-nav-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ed-nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ed-ink);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ed-nav-link:hover,
+.ed-nav-link.active {
+    background-color: var(--ed-surface-warm);
+    color: var(--ed-navy);
+}
+
+.ed-nav-lock {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background-color: #EFECE6;
+    color: var(--ed-ink-muted);
+}
+
+.ed-nav-divider {
+    height: 1px;
+    background-color: var(--ed-border);
+    margin: 10px 0;
+}
+
+.ed-nav-action-btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--ed-navy);
+    background-color: var(--ed-navy);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: var(--transition-smooth);
+}
+
+.ed-nav-action-btn:hover {
+    background-color: var(--ed-navy-deep);
+}
+
+/* 通透輕盈頁首（與首頁雜誌感統一，取代原本沉重深藍金粗框） */
+.ed-masthead {
+    background-color: rgba(250, 248, 245, 0.96);
+    backdrop-filter: blur(8px);
+    color: var(--ed-ink);
+    padding: 22px 36px 22px 84px;
+    border-bottom: 1px solid var(--ed-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    z-index: 90;
+}
+
+.ed-masthead-sub {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ed-gold);
+    margin-bottom: 4px;
+}
+
+.ed-masthead-title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    font-weight: 800;
+    color: var(--ed-navy);
+    margin: 0;
+    letter-spacing: -0.01em;
+}
+
+.ed-masthead-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+/* 主內容容器與克制留白卡片 */
+.ed-container {
+    max-width: 1320px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+}
+
+.ed-card {
+    background-color: #FFFFFF;
+    border: 1px solid var(--ed-border);
+    border-radius: var(--radius-md);
+    padding: 26px 28px;
+    box-shadow: var(--shadow-editorial);
+}
+
+.ed-card-gold {
+    border-top: 2px solid var(--ed-gold);
+}
+
+.ed-section-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ed-gold);
+    margin-bottom: 4px;
+}
+
+.ed-heading {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ed-navy);
+    margin: 0 0 18px;
+}
+
+/* 表單控制項 */
+.ed-form-group {
+    margin-bottom: 16px;
+}
+
+.ed-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ed-navy);
+    margin-bottom: 6px;
+}
+
+.ed-input,
+.ed-select,
+.ed-textarea {
+    width: 100%;
+    padding: 10px 13px;
+    border: 1px solid var(--ed-border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--ed-bg-ivory);
+    font-size: 14px;
+    color: var(--ed-ink);
+    font-family: inherit;
+    transition: var(--transition-smooth);
+}
+
+.ed-input:focus,
+.ed-select:focus,
+.ed-textarea:focus {
+    outline: none;
+    background-color: #FFFFFF;
+    border-color: var(--ed-navy);
+    box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.08);
+}
+
+/* 按鈕系統（低飽和墨岩藍與暖金） */
+.ed-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: var(--transition-smooth);
+}
+
+.ed-btn-sm {
+    padding: 6px 14px;
+    font-size: 12.5px;
+}
+
+.ed-btn-primary {
+    background-color: var(--ed-navy);
+    color: #FFFFFF;
+    border-color: var(--ed-navy);
+}
+
+.ed-btn-primary:hover {
+    background-color: var(--ed-navy-deep);
+}
+
+.ed-btn-outline {
+    background-color: #FFFFFF;
+    color: var(--ed-navy);
+    border-color: var(--ed-border-strong);
+}
+
+.ed-btn-outline:hover {
+    border-color: var(--ed-navy);
+    background-color: var(--ed-surface-warm);
+}
+
+.ed-btn-gold {
+    background-color: var(--ed-surface-warm);
+    color: var(--ed-navy);
+    border-color: var(--ed-gold);
+}
+
+.ed-btn-gold:hover {
+    background-color: var(--ed-gold);
+    color: #FFFFFF;
+}
+
+.ed-btn-danger {
+    background-color: #FFFFFF;
+    color: #993B3B;
+    border-color: #E2B8B8;
+}
+
+.ed-btn-danger:hover {
+    background-color: #993B3B;
+    color: #FFFFFF;
+    border-color: #993B3B;
+}
+
+/* 狀態徽章（低飽和莫蘭迪質感色） */
+.ed-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.ed-badge-pending {
+    background-color: #F7F1E3;
+    color: #826534;
+    border: 1px solid #E3D2B0;
+}
+
+.ed-badge-approved {
+    background-color: #EBF3EE;
+    color: #2E5E47;
+    border: 1px solid #C5DDD0;
+}
+
+.ed-badge-rejected {
+    background-color: #F7ECEC;
+    color: #8F3D3D;
+    border: 1px solid #E3C4C4;
+}
+
+/* 管理員帳號表格 */
+.ed-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--ed-border);
+    border-radius: var(--radius-sm);
+}
+
+.ed-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    text-align: left;
+}
+
+.ed-table thead th {
+    background-color: var(--ed-surface-warm);
+    color: var(--ed-navy);
+    font-weight: 700;
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--ed-border-strong);
+    white-space: nowrap;
+}
+
+.ed-table tbody td {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--ed-border);
+    vertical-align: middle;
+}
+
+.ed-table tbody tr:hover {
+    background-color: var(--ed-bg-ivory);
+}
+
+/* 質感彈窗 (Modal) */
+.ed-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 2000;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.ed-modal-backdrop.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.ed-modal-box {
+    width: 100%;
+    max-width: 420px;
+    background-color: #FFFFFF;
+    border-radius: 16px;
+    border: 1px solid var(--ed-border);
+    box-shadow: 0 24px 56px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+}
+
+.ed-modal-header {
+    padding: 18px 22px 12px;
+    border-bottom: 1px solid var(--ed-border);
+    background-color: var(--ed-bg-ivory);
+}
+
+.ed-modal-title {
+    font-family: var(--font-editorial-serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ed-navy);
+}
+
+.ed-modal-body {
+    padding: 18px 22px;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--ed-ink);
+    white-space: pre-line;
+}
+
+.ed-modal-footer {
+    padding: 12px 22px 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}

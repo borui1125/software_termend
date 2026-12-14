@@ -3,489 +3,480 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>管院小幫手 - 服務入口</title>
+    <title>國立暨南國際大學管理學院 — 空間與教學整合平台</title>
     <link rel="stylesheet" href="style.css">
     <style>
-        /* =========================================================
-           導覽列右側：文字層級 + 最右側放大版大頭貼 + Hover 下拉選單
-           （統一為莫蘭迪霧霾藍灰色系 #738493）
-           ========================================================= */
-        body.home-page .navbar {
-            background-color: rgba(255, 255, 255, 0.96);
-            border-bottom: 1px solid #dce2e5;
-            padding: 14px 32px;
-        }
-
-        body.home-page .brand-logo {
-            max-width: 420px;
-            max-height: 68px;
-            mix-blend-mode: multiply;
-        }
-
-        .nav-user-menu {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            gap: 12px;
-            padding: 4px 0;
-        }
-
-        .nav-user-info {
+        /* 首頁專屬：雜誌三欄不對稱編輯版面 */
+        body.ed-page.ed-home {
+            background-color: var(--ed-bg-ivory, #FAF8F5);
+            color: var(--ed-ink, #1A1D24);
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
-            align-items: flex-end;
-            gap: 3px;
-            line-height: 1.2;
         }
 
-        .nav-greeting {
-            font-size: 15.5px;
-            font-weight: 600;
-            color: #333d45;
-            letter-spacing: 0.3px;
+        .ed-home-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 36px 16px 84px; /* 左側預留給左上角 ☰ 漢堡抽屜按鈕 */
+            border-bottom: 1px solid var(--ed-border, #E5DFD5);
+            background-color: rgba(250, 248, 245, 0.94);
+            backdrop-filter: blur(8px);
+            position: sticky;
+            top: 0;
+            z-index: 90;
         }
 
-        .nav-greeting strong {
-            font-size: 16px;
-            font-weight: 800;
-            color: #333d45;
-        }
-
-        .nav-role-badge {
-            font-size: 11px;
-            font-weight: 600;
-            padding: 2px 8px;
-            border-radius: 999px;
-            background-color: #eef2f4;
-            color: #5c6b78;
-            border: 1px solid #dce2e5;
-            letter-spacing: 0.4px;
-        }
-
-        .nav-avatar-trigger {
-            position: relative;
+        .ed-home-brand {
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            cursor: pointer;
-            border: 2px solid #b8c2ca;
-            background: linear-gradient(135deg, #738493 0%, #5c6b78 100%);
-            box-shadow: 0 3px 10px rgba(51, 61, 69, 0.14);
-            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            gap: 14px;
+            text-decoration: none;
+        }
+
+        .ed-home-brand img {
+            max-height: 48px;
+            width: auto;
+            mix-blend-mode: multiply;
+            display: block;
+        }
+
+        .ed-home-topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* 雜誌三欄主視覺網格 */
+        .ed-editorial-hero {
+            flex: 1;
+            max-width: 1380px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 40px 36px 48px;
+            display: grid;
+            grid-template-columns: 1.02fr 1.28fr 0.72fr;
+            gap: 36px;
+            align-items: stretch;
+        }
+
+        /* 左欄：雜誌封面大標題與核心數據（精簡移除重複按鈕） */
+        .ed-hero-left {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding-right: 12px;
+        }
+
+        .ed-hero-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--ed-gold, #C59B27);
+            margin-bottom: 18px;
+        }
+
+        .ed-hero-kicker::before {
+            content: "";
+            display: inline-block;
+            width: 28px;
+            height: 1.5px;
+            background-color: var(--ed-gold, #C59B27);
+        }
+
+        .ed-hero-display {
+            font-family: var(--font-editorial-serif, 'Noto Serif TC', Georgia, serif);
+            font-size: clamp(2.25rem, 3.6vw, 3.4rem);
+            font-weight: 800;
+            line-height: 1.18;
+            color: var(--ed-navy, #1B2A4A);
+            letter-spacing: -0.01em;
+            margin-bottom: 24px;
+        }
+
+        .ed-hero-display span.accent {
+            display: block;
+            color: var(--ed-gold, #C59B27);
+            font-style: italic;
+            font-weight: 700;
+            font-size: 0.72em;
+            margin-top: 8px;
+        }
+
+        .ed-hero-lead {
+            font-size: 15px;
+            line-height: 1.9;
+            color: var(--ed-ink-muted, #5C6270);
+            max-width: 420px;
+        }
+
+        .ed-hero-footnote {
+            padding-top: 20px;
+            border-top: 1px solid var(--ed-border, #E5DFD5);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            font-size: 12.5px;
+            color: var(--ed-ink-muted, #5C6270);
+        }
+
+        .ed-hero-footnote > div {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .ed-hero-footnote strong {
+            display: block;
+            font-family: var(--font-editorial-serif, serif);
+            font-size: 18px;
+            line-height: 1.3;
+            color: var(--ed-navy, #1B2A4A);
+            margin-bottom: 5px;
+            white-space: nowrap;
+        }
+
+        .ed-hero-footnote span {
+            line-height: 1.45;
+        }
+
+        /* 中欄：管理學院實景主視覺大圖（photoes/3~7.jpg 輪播） */
+        .ed-hero-center {
+            position: relative;
+            border-radius: 18px;
             overflow: hidden;
+            background-color: var(--ed-navy-deep, #111B30);
+            border: 1px solid var(--ed-border, #E5DFD5);
+            box-shadow: 0 22px 48px rgba(27, 42, 74, 0.14);
+            min-height: 460px;
+            display: flex;
         }
 
-        .nav-user-menu:hover .nav-avatar-trigger {
-            transform: scale(1.04);
-            border-color: #738493;
-            box-shadow: 0 5px 14px rgba(51, 61, 69, 0.22);
-        }
-
-        .nav-avatar-img {
+        .ed-hero-center img {
             width: 100%;
             height: 100%;
             object-fit: cover;
             display: block;
+            transition: opacity 0.35s ease, transform 0.6s ease;
         }
 
-        .nav-avatar-initial {
-            color: #ffffff;
-            font-size: 18px;
-            font-weight: 800;
-            text-transform: uppercase;
-            user-select: none;
+        .ed-hero-center img.is-changing {
+            opacity: 0.35;
         }
 
-        .nav-dropdown-card {
-            position: absolute;
-            top: calc(100% + 10px);
-            right: 0;
-            width: 224px;
-            background-color: #FFFFFF;
-            border: 1px solid #dce2e5;
-            border-radius: 14px;
-            padding: 8px;
-            box-shadow: 0 12px 32px rgba(51, 61, 69, 0.14);
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(-6px);
-            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
-            z-index: 999;
-        }
-
-        .nav-dropdown-card::before {
-            content: "";
-            position: absolute;
-            top: -12px;
-            left: 0;
-            right: 0;
-            height: 12px;
-            background: transparent;
-        }
-
-        .nav-user-menu:hover .nav-dropdown-card,
-        .nav-user-menu:focus-within .nav-dropdown-card {
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-        }
-
-        .dropdown-header {
-            padding: 8px 12px 10px;
-            border-bottom: 1px solid #dce2e5;
-            margin-bottom: 6px;
-        }
-
-        .dropdown-header-name {
-            display: block;
-            font-size: 14px;
-            font-weight: 700;
-            color: #333d45;
-        }
-
-        .dropdown-header-role {
-            display: block;
-            font-size: 11.5px;
-            color: #55626c;
-            margin-top: 2px;
-        }
-
-        .dropdown-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            width: 100%;
-            padding: 10px 12px;
-            border: none;
-            border-radius: 10px;
-            background: transparent;
-            color: #333d45;
-            font-size: 13.5px;
-            font-weight: 600;
-            text-decoration: none;
-            text-align: left;
-            cursor: pointer;
-            transition: background-color 0.15s ease, color 0.15s ease;
-        }
-
-        .dropdown-item:hover {
-            background-color: #eef2f4;
-            color: #5c6b78;
-        }
-
-        .dropdown-divider {
-            height: 1px;
-            background-color: #dce2e5;
-            margin: 6px 0;
-        }
-
-        .dropdown-item.is-logout {
-            color: #b4534c;
-        }
-
-        .dropdown-item.is-logout:hover {
-            background-color: #f7e6e4;
-            color: #963c36;
-        }
-
-        /* =========================================================
-           輪播圖片框：圓角、陰影與底部漸層地標文字
-           ========================================================= */
-        body.home-page .photo-slider {
-            margin-bottom: 36px;
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 10px 30px rgba(51, 61, 69, 0.08);
-            border: 1px solid #dce2e5;
-            background: #ffffff;
-        }
-
-        body.home-page .slider-frame {
-            position: relative;
-            aspect-ratio: 16 / 6.6;
-            min-height: 250px;
-            max-height: 460px;
-            border-radius: 0;
-            background: #eef2f4;
-        }
-
-        .slider-gradient-overlay {
+        .ed-hero-center-overlay {
             position: absolute;
             inset: 0;
             background: linear-gradient(
                 to top,
-                rgba(36, 45, 53, 0.72) 0%,
-                rgba(36, 45, 53, 0.18) 38%,
-                transparent 70%
+                rgba(17, 27, 48, 0.82) 0%,
+                rgba(17, 27, 48, 0.15) 45%,
+                transparent 75%
             );
             pointer-events: none;
         }
 
-        .slider-caption-box {
+        .ed-hero-caption {
             position: absolute;
             left: 24px;
-            bottom: 18px;
+            right: 24px;
+            bottom: 22px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            color: #FFFFFF;
             z-index: 2;
-            color: #ffffff;
-            pointer-events: none;
         }
 
-        .slider-caption-badge {
+        .ed-hero-caption-tag {
             display: inline-block;
             font-size: 11px;
             font-weight: 700;
-            letter-spacing: 0.08em;
+            letter-spacing: 0.12em;
             text-transform: uppercase;
-            background: rgba(255, 255, 255, 0.2);
-            backdrop-filter: blur(6px);
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            padding: 3px 10px;
-            border-radius: 999px;
-            margin-bottom: 5px;
+            color: var(--ed-gold-light, #E8D59E);
+            margin-bottom: 4px;
         }
 
-        .slider-caption-title {
-            font-size: 16px;
+        .ed-hero-caption-title {
+            font-family: var(--font-editorial-serif, serif);
+            font-size: 18px;
             font-weight: 700;
-            letter-spacing: 0.04em;
-            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            letter-spacing: 0.03em;
         }
 
-        body.home-page .slider-arrow {
-            background: rgba(51, 61, 69, 0.55);
-            border: 1px solid rgba(255, 255, 255, 0.75);
-            transition: background-color 0.2s ease, transform 0.2s ease;
-            z-index: 3;
+        .ed-slider-controls {
+            display: flex;
+            gap: 8px;
         }
 
-        body.home-page .slider-arrow:hover {
-            background: rgba(51, 61, 69, 0.85);
-            transform: scale(1.06);
+        .ed-slider-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            background: rgba(27, 42, 74, 0.65);
+            color: #FFFFFF;
+            font-size: 16px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         }
 
-        body.home-page .slider-dots {
-            left: auto;
-            right: 24px;
-            bottom: 20px;
-            transform: none;
-            z-index: 3;
+        .ed-slider-btn:hover {
+            background: var(--ed-gold, #C59B27);
+            border-color: var(--ed-gold, #C59B27);
+            color: #111B30;
         }
 
-        /* 管理員模式：自動切換為 2x2 田字對稱網格，消除 3+1 留白 */
-        .grid.is-admin-grid {
-            grid-template-columns: repeat(2, 1fr) !important;
+        /* 右欄：垂直功能目錄卡片（精簡版：無模組編號、無登入狀態標籤） */
+        .ed-hero-right {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            justify-content: space-between;
         }
-        @media (max-width: 720px) {
-            .grid.is-admin-grid {
-                grid-template-columns: 1fr !important;
+
+        .ed-index-card {
+            flex: 1;
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border, #E5DFD5);
+            border-radius: 14px;
+            padding: 20px 22px;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .ed-index-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--ed-gold, #C59B27);
+            box-shadow: 0 12px 28px rgba(27, 42, 74, 0.1);
+        }
+
+        .ed-index-card h3 {
+            font-family: var(--font-editorial-serif, serif);
+            font-size: 17.5px;
+            font-weight: 700;
+            color: var(--ed-navy, #1B2A4A);
+            margin-bottom: 8px;
+        }
+
+        .ed-index-card p {
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--ed-ink-muted, #5C6270);
+            margin-bottom: 12px;
+        }
+
+        .ed-index-arrow {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--ed-navy, #1B2A4A);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .ed-index-card:hover .ed-index-arrow {
+            color: var(--ed-gold, #C59B27);
+        }
+
+        .ed-home-footer {
+            text-align: center;
+            padding: 18px 24px;
+            font-size: 12.5px;
+            color: var(--ed-ink-muted, #5C6270);
+            border-top: 1px solid var(--ed-border, #E5DFD5);
+            background-color: #F4EFE6;
+        }
+
+        @media (max-width: 1080px) {
+            .ed-editorial-hero {
+                grid-template-columns: 1fr;
+                padding: 28px 20px 36px;
             }
-            body.home-page .brand-logo {
-                max-width: 280px;
-                max-height: 54px;
+            .ed-hero-center {
+                min-height: 320px;
             }
-            .slider-caption-box {
-                left: 16px;
-                bottom: 14px;
-            }
-            body.home-page .slider-dots {
-                right: 16px;
-                bottom: 16px;
+            .ed-home-topbar {
+                padding: 14px 20px 14px 74px;
             }
         }
     </style>
 </head>
-<body class="home-page">
+<body class="ed-page ed-home">
 
-    <nav class="navbar">
-        <a href="index.html" class="brand"><img src="photoes/NCNU.png" alt="國立暨南國際大學" class="brand-logo"></a>
-        <div class="nav-right" id="nav-auth-area"></div>
-    </nav>
+    <header class="ed-home-topbar">
+        <a href="index.html" class="ed-home-brand">
+            <img src="photoes/NCNU.png" alt="國立暨南國際大學管理學院">
+        </a>
+        <div class="ed-home-topbar-right" id="home-auth-bar"></div>
+    </header>
 
-    <main class="container">
-        <div class="header-text">
-            <h1>管理學院整合服務平台</h1>
-        </div>
+    <main class="ed-editorial-hero">
+        <!-- 左欄：雜誌封面級大標題與空間數據標註 -->
+        <section class="ed-hero-left">
+            <div>
+                <div class="ed-hero-kicker">NCNU College of Management</div>
+                <h1 class="ed-hero-display">
+                    管理學院<br>空間與教學平台
+                    <span class="accent">Spatial &amp; Academic Portal</span>
+                </h1>
+                <p class="ed-hero-lead">
+                    整合管院 B1 至 4 樓與教學大樓平面圖、360 度環景導覽、教室與視聽設備線上借用審核，以及教師志願排課與個人課表查詢，打造俐落高效的院務數位入口。
+                </p>
+            </div>
 
-        <section class="photo-slider" aria-label="管理學院圖片輪播">
-            <div class="slider-frame">
-                <img id="slider-image" src="photoes/3.jpg" alt="管理學院外觀">
-                <div class="slider-gradient-overlay"></div>
-                <div class="slider-caption-box">
-                    <span class="slider-caption-badge">NCNU Management</span>
-                    <div class="slider-caption-title" id="slider-caption">管理學院大樓外觀</div>
+            <div class="ed-hero-footnote">
+                <div>
+                    <strong>B1 – 4F</strong>
+                    <span>管院全樓層<br>&amp;教學大樓圖資</span>
+                </div>
+                <div>
+                    <strong>360°</strong>
+                    <span>沉浸式空間實景導覽</span>
+                </div>
+                <div>
+                    <strong>24/7</strong>
+                    <span>全天候線上預約與課表同步</span>
                 </div>
             </div>
-            <button class="slider-arrow slider-prev" type="button" aria-label="上一張照片">&#8249;</button>
-            <button class="slider-arrow slider-next" type="button" aria-label="下一張照片">&#8250;</button>
-            <div class="slider-dots" id="slider-dots" aria-label="選擇照片"></div>
         </section>
 
-        <div class="grid">
-            <div class="card">
+        <!-- 中欄：管理學院實景主視覺照片輪播（沿用原本 photoes/3~7.jpg） -->
+        <section class="ed-hero-center" aria-label="管理學院實景建築">
+            <img id="hero-slider-img" src="photoes/3.jpg" alt="管理學院大樓外觀">
+            <div class="ed-hero-center-overlay"></div>
+            <div class="ed-hero-caption">
                 <div>
-                    <span class="card-tag">空間導覽</span>
-                    <h2>管院空間與設備查詢</h2>
-                    <p>瀏覽各樓層平面圖、教室容納人數、投影與電腦設備清單及 360 度環景照片。</p>
+                    <span class="ed-hero-caption-tag" id="hero-slider-tag">ARCHIVES · 01 / 05</span>
+                    <div class="ed-hero-caption-title" id="hero-slider-title">管理學院大樓外觀</div>
                 </div>
-                <button class="btn-enter" onclick="window.location.href='searchings.html'">進入空間查詢 →</button>
+                <div class="ed-slider-controls">
+                    <button type="button" class="ed-slider-btn" id="hero-prev-btn" aria-label="上一張照片">&#8249;</button>
+                    <button type="button" class="ed-slider-btn" id="hero-next-btn" aria-label="下一張照片">&#8250;</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 右欄：純粹功能目錄卡片（無模組編號、無登入標籤） -->
+        <aside class="ed-hero-right" aria-label="核心功能索引">
+            <a href="searchings.html" class="ed-index-card">
+                <div>
+                    <h3>管院空間與設備查詢</h3>
+                    <p>瀏覽 B1 至 4 樓與教學大樓平面配置、教室容納人數、投影與電腦清單及 360 度環景。</p>
+                </div>
+                <span class="ed-index-arrow">進入空間導覽 →</span>
+            </a>
+
+            <div class="ed-index-card" role="button" tabindex="0" onclick="enterModule('bookings.html')" onkeydown="if(event.key==='Enter') enterModule('bookings.html')">
+                <div>
+                    <h3>空間與物品預約借用</h3>
+                    <p>線上預約借用研討室、教室鑰匙、無線投影筆與筆記型電腦並追蹤審核進度。</p>
+                </div>
+                <span class="ed-index-arrow">進入借用系統 →</span>
             </div>
 
-            <div class="card">
+            <div class="ed-index-card" role="button" tabindex="0" onclick="enterModule('courses.html')" onkeydown="if(event.key==='Enter') enterModule('courses.html')">
                 <div>
-                    <span class="card-tag">預約申請</span>
-                    <h2>空間與物品預約借用</h2>
-                    <p>線上申請借用研討室、教室鑰匙、無線投影筆與筆記型電腦，即時追蹤審核進度。</p>
+                    <h3>課程時間與志願排課</h3>
+                    <p>查詢各教室學期課表時段，教師可登記開課志願並由管理員協調排課。</p>
                 </div>
-                <button class="btn-enter" onclick="enterModule('bookings.html')">進入借用系統 →</button>
+                <span class="ed-index-arrow">進入排課系統 →</span>
             </div>
 
-            <div class="card">
+            <div class="ed-index-card hidden" id="admin-index-card" role="button" tabindex="0" onclick="enterModule('admin_users.html')" onkeydown="if(event.key==='Enter') enterModule('admin_users.html')">
                 <div>
-                    <span class="card-tag">課程排程</span>
-                    <h2>課程時間與志願排課</h2>
-                    <p>查詢各教室學期課表使用時段；教師可登記排課志願時段並由管理員協調排定。</p>
+                    <h3>帳號與權限管理</h3>
+                    <p>審核新註冊帳號、啟用或停用帳戶並調整角色權限。</p>
                 </div>
-                <button class="btn-enter" onclick="enterModule('courses.html')">進入排課系統 →</button>
+                <span class="ed-index-arrow">進入帳號管理 →</span>
             </div>
-
-            <div class="card hidden" id="admin-card">
-                <div>
-                    <span class="card-tag">系統管理</span>
-                    <h2>帳號與權限管理</h2>
-                    <p>查看註冊帳號、指派教師或管理員角色權限，維護系統資料安全。</p>
-                </div>
-                <button class="btn-enter" onclick="enterModule('admin_users.html')">進入帳號管理 →</button>
-            </div>
-        </div>
+        </aside>
     </main>
 
-    <footer>管理學院 · 專屬服務入口</footer>
+    <footer class="ed-home-footer">
+        國立暨南國際大學管理學院 · 空間與教學整合服務入口
+    </footer>
 
+    <script src="editorial_ui.js"></script>
     <script>
-        const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-
-        function enterModule(targetPage) {
-            const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+        async function enterModule(targetPage) {
+            const currentUser = EditorialUI.getUser();
             if (currentUser) {
                 window.location.href = targetPage;
-            } else {
+                return;
+            }
+            const ok = await EditorialUI.confirm(
+                '此功能需先登入已通過審核的管院帳號方可使用。\n\n是否立即前往登入頁面？',
+                '需要登入帳號'
+            );
+            if (ok) {
                 window.location.href = 'login.html?redirect=' + encodeURIComponent(targetPage);
             }
         }
 
-        function logout() {
-            localStorage.removeItem('user');
-            localStorage.removeItem('currentUser');
-            window.location.reload();
-        }
-
-        const userData = JSON.parse(localStorage.getItem('user') || 'null');
-        const navAuthArea = document.getElementById('nav-auth-area');
-
-        if (userData && navAuthArea) {
-            const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
-            const initial = esc((userData.username || 'U').charAt(0));
-            const avatarContent = userData.avatar_url
-                ? '<img src="' + esc(userData.avatar_url) + '" alt="大頭貼" class="nav-avatar-img">'
-                : '<span class="nav-avatar-initial">' + initial + '</span>';
-
-            navAuthArea.innerHTML =
-                '<div class="nav-user-menu">' +
-                    '<div class="nav-user-info">' +
-                        '<span class="nav-greeting">您好，<strong>' + esc(userData.username) + '</strong></span>' +
-                        '<span class="nav-role-badge">' + esc(roleName) + '</span>' +
-                    '</div>' +
-                    '<div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">' +
-                        avatarContent +
-                    '</div>' +
-                    '<div class="nav-dropdown-card">' +
-                        '<div class="dropdown-header">' +
-                            '<span class="dropdown-header-name">' + esc(userData.username) + '</span>' +
-                            '<span class="dropdown-header-role">目前身分：' + esc(roleName) + '</span>' +
-                        '</div>' +
-                        '<a href="profile.html" class="dropdown-item">' +
-                            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>' +
-                            '<span>個人檔案與帳號設定</span>' +
-                        '</a>' +
-                        '<div class="dropdown-divider"></div>' +
-                        '<button type="button" class="dropdown-item is-logout" onclick="logout()">' +
-                            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>' +
-                            '<span>登出系統</span>' +
-                        '</button>' +
-                    '</div>' +
-                '</div>';
-
-            if (roleName === 'Admin' || userData.role_id === 1) {
-                const adminCard = document.getElementById('admin-card');
-                if (adminCard) adminCard.classList.remove('hidden');
-                const gridEl = document.querySelector('.grid');
-                if (gridEl) gridEl.classList.add('is-admin-grid');
-            }
-        } else if (navAuthArea) {
-            navAuthArea.innerHTML = '<a href="login.html" class="btn-nav">登入 / 註冊</a>';
-        }
-
-        const sliderImages = [
-            { src: 'photoes/3.jpg', alt: '管理學院外觀', title: '管理學院大樓外觀' },
-            { src: 'photoes/4.jpg', alt: '管理學院入口建築', title: '管理學院入口建築' },
-            { src: 'photoes/5.jpg', alt: '管理學院入口與綠樹', title: '管理學院林蔭大道' },
-            { src: 'photoes/6.jpg', alt: '管理學院演講廳', title: '管理學院國際會議與演講廳' },
-            { src: 'photoes/7.jpg', alt: '管理學院櫻花草坪', title: '管理學院櫻花草坪景觀' }
-        ];
-
-        const sliderImage = document.getElementById('slider-image');
-        const sliderCaption = document.getElementById('slider-caption');
-        const sliderDots = document.getElementById('slider-dots');
-        let sliderIndex = 0;
-        let sliderTimer;
-
-        if (sliderImage && sliderDots) {
-            sliderImages.forEach(function(image, index) {
-                const dot = document.createElement('button');
-                dot.type = 'button';
-                dot.className = 'slider-dot';
-                dot.setAttribute('aria-label', '顯示第 ' + (index + 1) + ' 張照片');
-                dot.addEventListener('click', function() { showSlide(index, true); });
-                sliderDots.appendChild(dot);
-            });
-
-            function showSlide(index, restartTimer) {
-                sliderIndex = (index + sliderImages.length) % sliderImages.length;
-                const image = sliderImages[sliderIndex];
-                sliderImage.classList.add('is-changing');
-                window.setTimeout(function() {
-                    sliderImage.src = image.src;
-                    sliderImage.alt = image.alt;
-                    if (sliderCaption) sliderCaption.textContent = image.title;
-                    sliderImage.classList.remove('is-changing');
-                }, 180);
-
-                Array.from(sliderDots.children).forEach(function(dot, dotIndex) {
-                    dot.classList.toggle('active', dotIndex === sliderIndex);
-                    dot.setAttribute('aria-current', dotIndex === sliderIndex ? 'true' : 'false');
-                });
-
-                if (restartTimer) {
-                    restartSliderTimer();
+        document.addEventListener('DOMContentLoaded', () => {
+            const user = EditorialUI.getUser();
+            if (user) {
+                const roleName = user.role || (user.role_id === 1 ? 'Admin' : user.role_id === 2 ? 'Teacher' : 'User');
+                if (roleName === 'Admin' || user.role_id === 1) {
+                    const adminCard = document.getElementById('admin-index-card');
+                    if (adminCard) adminCard.classList.remove('hidden');
                 }
             }
 
-            function restartSliderTimer() {
-                window.clearInterval(sliderTimer);
-                sliderTimer = window.setInterval(function() { showSlide(sliderIndex + 1, false); }, 6000);
+            // 沿用原本管理學院 5 張實景照片輪播
+            const sliderImages = [
+                { src: 'photoes/3.jpg', alt: '管理學院外觀', title: '管理學院大樓外觀' },
+                { src: 'photoes/4.jpg', alt: '管理學院入口建築', title: '管理學院入口建築' },
+                { src: 'photoes/5.jpg', alt: '管理學院入口與門牌', title: '管理學院正門大廳' },
+                { src: 'photoes/6.jpg', alt: '管理學院演講廳', title: '管理學院國際會議與演講廳' },
+                { src: 'photoes/7.jpg', alt: '管理學院玻璃天井', title: '管理學院玻璃天井景觀' }
+            ];
+
+            const imgEl = document.getElementById('hero-slider-img');
+            const titleEl = document.getElementById('hero-slider-title');
+            const tagEl = document.getElementById('hero-slider-tag');
+            let idx = 0;
+            let timer = null;
+
+            function showSlide(nextIdx, restart) {
+                idx = (nextIdx + sliderImages.length) % sliderImages.length;
+                const item = sliderImages[idx];
+                imgEl.classList.add('is-changing');
+                setTimeout(() => {
+                    imgEl.src = item.src;
+                    imgEl.alt = item.alt;
+                    titleEl.textContent = item.title;
+                    tagEl.textContent = `ARCHIVES · 0${idx + 1} / 0${sliderImages.length}`;
+                    imgEl.classList.remove('is-changing');
+                }, 180);
+
+                if (restart) {
+                    clearInterval(timer);
+                    timer = setInterval(() => showSlide(idx + 1, false), 6000);
+                }
             }
 
-            const prevBtn = document.querySelector('.slider-prev');
-            const nextBtn = document.querySelector('.slider-next');
-            if (prevBtn) prevBtn.addEventListener('click', function() { showSlide(sliderIndex - 1, true); });
-            if (nextBtn) nextBtn.addEventListener('click', function() { showSlide(sliderIndex + 1, true); });
-
-            showSlide(0, false);
-            restartSliderTimer();
-        }
+            document.getElementById('hero-prev-btn').addEventListener('click', () => showSlide(idx - 1, true));
+            document.getElementById('hero-next-btn').addEventListener('click', () => showSlide(idx + 1, true));
+            timer = setInterval(() => showSlide(idx + 1, false), 6000);
+        });
     </script>
 </body>
 </html>
