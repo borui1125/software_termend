@@ -19,6 +19,8 @@
             <p>瀏覽各樓層教室資訊，並可隨時切換樓層。</p>
         </div>
 
+        <img class="floor-map room-floor-map" id="floor-map" src="../image/aa.jpg" alt="管理學院 2 樓教室平面圖">
+
         <nav class="room-floor-nav" aria-label="選擇教室樓層">
             <a href="rooms.html?floor=2" data-floor="2">2 樓</a>
             <a href="rooms.html?floor=3" data-floor="3">3 樓</a>
@@ -76,8 +78,16 @@
         const selectedFloor = new URLSearchParams(window.location.search).get('floor');
         const floor = ['2', '3', '4'].includes(selectedFloor) ? selectedFloor : '2';
         const floorTitle = document.getElementById('floor-title');
+        const floorMap = document.getElementById('floor-map');
         const roomList = document.getElementById('room-list');
+        const floorMaps = {
+            '2': { src: '../image/aa.jpg', alt: '管理學院 2 樓教室平面圖' },
+            '3': { src: '../image/bb.jpg', alt: '管理學院 3 樓教室平面圖' },
+            '4': { src: '../image/cc.jpg', alt: '管理學院 4 樓教室平面圖' }
+        };
         floorTitle.textContent = `${floor} 樓教室`;
+        floorMap.src = floorMaps[floor].src;
+        floorMap.alt = floorMaps[floor].alt;
 
         document.querySelectorAll('.room-floor-nav a').forEach(link => {
             if (link.dataset.floor === floor) {
