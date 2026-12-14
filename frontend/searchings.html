@@ -1,185 +1,299 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>管院空間與設備查詢 - 管院小幫手</title>
+    <title>空間導覽與教室查詢 — 國立暨南國際大學管理學院</title>
     <link rel="stylesheet" href="style.css">
     <style>
-        /* 確保導覽列高度、Logo 尺寸與「← 返回服務總覽」按鈕與首頁、模組二、模組三完全一致 */
-        body.spatial-dashboard .navbar {
-            min-height: auto !important;
-            padding: 16px 32px !important;
-            background-color: rgba(255, 255, 255, 0.96) !important;
-            border-bottom: 1px solid #dce2e5 !important;
-            box-shadow: none !important;
+        body {
+            background-color: var(--ed-bg-ivory, #FAF8F5);
+            color: var(--ed-ink, #1E242B);
+            margin: 0;
         }
-        body.spatial-dashboard .brand-logo {
-            max-width: 320px !important;
-            max-height: 52px !important;
-            mix-blend-mode: multiply;
+
+        /* 導覽總覽三欄網格 */
+        .ed-guide-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            align-items: start;
         }
-        body.spatial-dashboard .nav-right {
+
+        .ed-guide-card {
+            background-color: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-top: 2px solid var(--ed-gold);
+            border-radius: var(--radius-md);
+            padding: 26px 26px 24px;
+            box-shadow: var(--shadow-editorial);
+            transition: var(--transition-smooth);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .ed-guide-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--ed-gold);
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+        }
+
+        .ed-guide-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background-color: var(--ed-surface-warm);
+            border: 1px solid var(--ed-border-strong);
+            color: var(--ed-navy);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .ed-guide-icon svg {
+            width: 24px;
+            height: 24px;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .ed-guide-title {
+            font-family: var(--font-serif);
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--ed-navy);
+            margin: 0 0 8px;
+        }
+
+        .ed-guide-desc {
+            font-size: 14px;
+            line-height: 1.7;
+            color: var(--ed-ink-muted);
+            margin: 0 0 20px;
+        }
+
+        /* 步驟說明區塊 */
+        .ed-step-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            padding-top: 16px;
+            border-top: 1px solid var(--ed-border);
+        }
+
+        .ed-step-item {
+            display: grid;
+            grid-template-columns: 30px 1fr;
+            gap: 12px;
+            align-items: start;
+        }
+
+        .ed-step-num {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background-color: var(--ed-navy);
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ed-step-item h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ed-navy);
+            margin: 0 0 4px;
+        }
+
+        .ed-step-item p {
+            font-size: 13px;
+            line-height: 1.65;
+            color: var(--ed-ink-muted);
+            margin: 0;
+        }
+
+        /* 樓層快速入口列表 */
+        .ed-floor-links {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-top: 16px;
+            border-top: 1px solid var(--ed-border);
+        }
+
+        .ed-floor-link-btn {
             display: flex;
             align-items: center;
-            gap: 14px;
-        }
-        .btn-nav-outline {
-            background: #FFFFFF;
-            border: 1px solid #dce2e5;
-            color: #333d45;
-            padding: 7px 15px;
-            border-radius: 999px;
-            font-size: 13px;
-            font-weight: 600;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-radius: 10px;
+            background-color: var(--ed-bg-ivory);
+            border: 1px solid var(--ed-border-strong);
+            color: var(--ed-navy);
+            font-size: 14px;
+            font-weight: 700;
             text-decoration: none;
-            transition: all 0.2s ease;
-            white-space: nowrap;
+            transition: var(--transition-smooth);
         }
-        .btn-nav-outline:hover {
-            border-color: #738493;
-            background-color: #738493;
+
+        .ed-floor-link-btn:hover {
+            background-color: var(--ed-navy);
+            border-color: var(--ed-navy);
             color: #FFFFFF;
+        }
+
+        .ed-floor-link-btn span.sub {
+            font-size: 12px;
+            font-weight: 500;
+            opacity: 0.8;
+        }
+
+        /* 環景預覽卡片底部連結 */
+        .ed-pano-preview {
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--ed-border);
+            margin-bottom: 16px;
+            aspect-ratio: 16 / 9;
+            background-color: var(--ed-surface-warm);
+        }
+
+        .ed-pano-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .ed-page-footer {
+            text-align: center;
+            padding: 20px 24px;
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            border-top: 1px solid var(--ed-border);
+            background-color: var(--ed-surface-warm);
+        }
+
+        @media (max-width: 980px) {
+            .ed-guide-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
-<body class="spatial-dashboard">
-    <nav class="navbar">
-        <a href="index.html" class="brand"><img src="photoes/NCNU.png" alt="國立暨南國際大學" class="brand-logo"></a>
-        <div class="nav-right" id="nav-auth-area">
-            <a href="index.html" class="btn-nav-outline">← 返回服務總覽</a>
+<body>
+    <header class="ed-masthead">
+        <div class="ed-masthead-left">
+            <span class="ed-masthead-sub">SPATIAL DIRECTORY &amp; FACILITIES</span>
+            <h1 class="ed-masthead-title">空間導覽與教室查詢</h1>
         </div>
-    </nav>
+        <div class="ed-masthead-right"></div>
+    </header>
 
-    <main class="container">
-        <div class="header-text">
-            <h1>管院空間與設備查詢</h1>
-            <p>瀏覽各樓層平面圖與 360 度環景照片，掌握空間資訊。</p>
+    <main class="ed-container">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px;">
+            <p style="margin: 0; font-size: 14.5px; color: var(--ed-ink-muted);">
+                瀏覽管理學院各樓層平面配置、教室容納人數、視聽配備與 360 度實景環景導覽（免登入即可查詢）。
+            </p>
+            <a href="index.html" class="ed-btn ed-btn-outline ed-btn-sm">← 返回系統首頁</a>
         </div>
 
-        <section class="grid" aria-label="空間導覽功能">
-            <details class="card borrowing-card">
-                <summary class="spatial-card-content">
-                    <div class="spatial-card-heading">
-                        <span class="spatial-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M7 4.5h8l3 3V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V6a1.5 1.5 0 0 1 1-1.5ZM14 4.5V8h4M9 12h6M9 15.5h6M9 8.5h1.5" />
-                            </svg>
-                        </span>
+        <section class="ed-guide-grid" aria-label="空間導覽功能索引">
+            <!-- 卡片 1：借用前須知 -->
+            <article class="ed-guide-card">
+                <div>
+                    <div class="ed-guide-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M7 4.5h8l3 3V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V6a1.5 1.5 0 0 1 1-1.5ZM14 4.5V8h4M9 12h6M9 15.5h6M9 8.5h1.5" />
+                        </svg>
                     </div>
-                    <h2>借之前看這個</h2>
-                    <p>借用前先了解空間、設備與環景資訊。</p>
-                </summary>
-                <div class="borrowing-details">
-                    <section class="borrowing-step">
-                        <span class="borrowing-step-number">01</span>
-                        <div>
-                            <h3>先申請</h3>
-                            <p class="borrowing-step-lead">確認場地並取得核准</p>
-                            <p>請先至 <strong>iNCNU 數位服務 ＞ 場地借用查詢</strong>，確認欲借用教室在預定時段是否可供借用。</p>
-                            <p>確認場地可借用後，請直接於系統提出<strong>場地借用申請</strong>，並<strong>等待申請核准</strong>。</p>
+                    <span class="ed-section-label">RESERVATION GUIDE</span>
+                    <h2 class="ed-guide-title">借用前須知</h2>
+                    <p class="ed-guide-desc">預約教室或器材前，請先確認空間規格與借用領還流程。</p>
+
+                    <div class="ed-step-list">
+                        <div class="ed-step-item">
+                            <span class="ed-step-num">01</span>
+                            <div>
+                                <h3>線上查詢與送出申請</h3>
+                                <p>確認欲借用教室的容納人數與時段空閒後，請至「空間與物品預約借用」於使用前 24 小時提出申請。</p>
+                            </div>
                         </div>
-                    </section>
-                    <section class="borrowing-step">
-                        <span class="borrowing-step-number">02</span>
-                        <div>
-                            <h3>再借用</h3>
-                            <p class="borrowing-step-lead">使用當日至管理學院院辦辦理</p>
-                            <p>場地申請核准後，請於<strong>使用當日</strong>至<strong>管理學院院辦</strong>辦理現場借用。</p>
-                            <p>填寫管理學院提供之<strong>「教室鑰匙／設備借用單」線上表單</strong>，完成登記後，始得領取鑰匙及相關設備。</p>
+                        <div class="ed-step-item">
+                            <span class="ed-step-num">02</span>
+                            <div>
+                                <h3>核准後至院辦領取鑰匙</h3>
+                                <p>申請通過管理員審核後，使用當日請憑借用單編號至管理學院辦公室核對領取教室鑰匙與隨借器材。</p>
+                            </div>
                         </div>
-                    </section>
+                    </div>
                 </div>
-            </details>
-            <details class="card floor-card">
-                <summary class="spatial-card-content">
-                    <div class="spatial-card-heading">
-                        <span class="spatial-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M4 20V5.8a1.8 1.8 0 0 1 1.8-1.8h12.4A1.8 1.8 0 0 1 20 5.8V20M3 20h18M8 8h3v3H8zM14 8h3v3h-3zM8 14h3v3H8zM14 14h3v6h-3z" />
-                            </svg>
-                        </span>
+            </article>
+
+            <!-- 卡片 2：樓層與教室查詢 -->
+            <article class="ed-guide-card">
+                <div>
+                    <div class="ed-guide-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M4 20V5.8a1.8 1.8 0 0 1 1.8-1.8h12.4A1.8 1.8 0 0 1 20 5.8V20M3 20h18M8 8h3v3H8zM14 8h3v3h-3zM8 14h3v3H8zM14 14h3v6h-3z" />
+                        </svg>
                     </div>
-                    <h2>樓層與教室</h2>
-                    <p>查詢管理學院各樓層空間與教室資訊。</p>
-                </summary>
-                <div class="borrowing-details floor-details">
-                    <p class="borrowing-step-lead">選擇樓層，瀏覽該樓層的教室資訊</p>
-                    <nav class="floor-options" aria-label="選擇教室樓層">
-                        <a class="floor-option" href="rooms.html?floor=2">2 樓教室</a>
-                        <a class="floor-option" href="rooms.html?floor=3">3 樓教室</a>
-                        <a class="floor-option" href="rooms.html?floor=4">4 樓教室</a>
+                    <span class="ed-section-label">FLOOR PLANS &amp; ROOMS</span>
+                    <h2 class="ed-guide-title">樓層與教室配置</h2>
+                    <p class="ed-guide-desc">選擇樓層檢視平面圖、教室代碼、容納人數與視聽設備清單。</p>
+
+                    <nav class="ed-floor-links" aria-label="選擇教室樓層">
+                        <a class="ed-floor-link-btn" href="rooms.html?floor=2">
+                            <span>2 樓教室與演講空間</span>
+                            <span class="sub">檢視平面圖與教室 →</span>
+                        </a>
+                        <a class="ed-floor-link-btn" href="rooms.html?floor=3">
+                            <span>3 樓研討室與專業教室</span>
+                            <span class="sub">檢視平面圖與教室 →</span>
+                        </a>
+                        <a class="ed-floor-link-btn" href="rooms.html?floor=4">
+                            <span>4 樓會議室與行政空間</span>
+                            <span class="sub">檢視平面圖與教室 →</span>
+                        </a>
                     </nav>
                 </div>
-            </details>
-            <a class="card spatial-panorama-link" href="panorama.html">
-                <div class="spatial-card-content">
-                    <div class="spatial-card-heading">
-                        <span class="spatial-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM3.8 12h16.4M12 3.5c2.2 2.3 3.3 5.1 3.3 8.5s-1.1 6.2-3.3 8.5C9.8 18.2 8.7 15.4 8.7 12s1.1-6.2 3.3-8.5Z" />
-                            </svg>
-                        </span>
+            </article>
+
+            <!-- 卡片 3：360 度環景導覽 -->
+            <article class="ed-guide-card">
+                <div>
+                    <div class="ed-guide-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM3.8 12h16.4M12 3.5c2.2 2.3 3.3 5.1 3.3 8.5s-1.1 6.2-3.3 8.5C9.8 18.2 8.7 15.4 8.7 12s1.1-6.2 3.3-8.5Z" />
+                        </svg>
                     </div>
-                    <h2>360 度環景</h2>
-                    <p>開啟示範環景：Jordan Pond 湖景。</p>
+                    <span class="ed-section-label">360° VIRTUAL TOUR</span>
+                    <h2 class="ed-guide-title">360 度實景環景</h2>
+                    <p class="ed-guide-desc">透過互動式全景視野檢視場地格局、座位配置與講台視角。</p>
+
+                    <div class="ed-pano-preview">
+                        <img src="photoes/6.jpg" alt="管理學院空間環景預覽">
+                    </div>
                 </div>
-            </a>
+
+                <a href="panorama.html" class="ed-btn ed-btn-primary" style="width: 100%;">
+                    開啟 360 度環景導覽 →
+                </a>
+            </article>
         </section>
     </main>
 
-    <footer>管理學院 · 專屬服務入口</footer>
+    <footer class="ed-page-footer">
+        國立暨南國際大學管理學院 · 空間與教學整合服務入口
+    </footer>
 
-    <script>
-        const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-        const userData = JSON.parse(localStorage.getItem('user') || 'null');
-        const navAuthArea = document.getElementById('nav-auth-area');
-        const backBtnHtml = '<a href="index.html" class="btn-nav-outline">← 返回服務總覽</a>';
-
-        if (userData && navAuthArea) {
-            const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
-            const initial = esc((userData.username || 'U').charAt(0));
-            const avatarContent = userData.avatar_url
-                ? `<img src="${esc(userData.avatar_url)}" alt="大頭貼" class="nav-avatar-img">`
-                : `<span class="nav-avatar-initial">${initial}</span>`;
-
-            navAuthArea.innerHTML = backBtnHtml + `
-                <div class="nav-user-menu">
-                    <div class="nav-user-info">
-                        <span class="nav-greeting">您好，<strong>${esc(userData.username)}</strong></span>
-                        <span class="nav-role-badge">${esc(roleName)}</span>
-                    </div>
-                    <div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">
-                        ${avatarContent}
-                    </div>
-                    <div class="nav-dropdown-card">
-                        <div class="dropdown-header">
-                            <span class="dropdown-header-name">${esc(userData.username)}</span>
-                            <span class="dropdown-header-role">目前身分：${esc(roleName)}</span>
-                        </div>
-                        <a href="profile.html" class="dropdown-item">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                            <span>個人檔案與帳號設定</span>
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <button type="button" class="dropdown-item is-logout" onclick="logout()">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                            <span>登出系統</span>
-                        </button>
-                    </div>
-                </div>
-            `;
-        } else if (navAuthArea) {
-            navAuthArea.innerHTML = backBtnHtml + `
-                <a href="login.html" class="btn-nav">登入 / 註冊</a>
-            `;
-        }
-
-        function logout() {
-            localStorage.removeItem('user');
-            localStorage.removeItem('currentUser');
-            window.location.reload();
-        }
-    </script>
+    <script src="editorial_ui.js"></script>
 </body>
 </html>

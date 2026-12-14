@@ -502,7 +502,7 @@
     async function requireLogin(redirectTo = 'login.html') {
         const user = getUser();
         if (!user) {
-            await showAlert('請先登入已通過管理員審核的帳號後再使用此功能。', '尚未登入');
+            await showAlert('請先登入帳號後再使用此功能。', '尚未登入');
             window.location.href = redirectTo;
             return null;
         }

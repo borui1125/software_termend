@@ -1,71 +1,221 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>樓層與教室 - 管院小幫手</title>
+    <title>樓層與教室查詢 — 國立暨南國際大學管理學院</title>
     <link rel="stylesheet" href="style.css">
-</head>
-<body class="spatial-dashboard room-list-page">
-    <nav class="navbar">
-        <a href="index.html" class="brand"><img src="photoes/NCNU.png" alt="管院小幫手" class="brand-logo"></a>
-        <div class="nav-right" id="nav-auth-area"></div>
-    </nav>
+    <style>
+        body {
+            background-color: var(--ed-bg-ivory, #FAF8F5);
+            color: var(--ed-ink, #1E242B);
+            margin: 0;
+        }
 
-    <main class="container">
-        <a class="rooms-back-link" href="searchings.html">← 返回空間與設備查詢</a>
-        <div class="header-text">
-            <h1 id="floor-title">樓層教室</h1>
-            <p>瀏覽各樓層教室資訊，並可隨時切換樓層。</p>
+        /* 樓層切換橫幅（與 bookings.html 一致的膠囊切換風格） */
+        .ed-floor-nav {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            background-color: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-radius: var(--radius-md);
+            padding: 8px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-editorial);
+        }
+
+        .ed-floor-tab {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--ed-ink-muted);
+            font-size: 14.5px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: var(--transition-smooth);
+        }
+
+        .ed-floor-tab:hover {
+            color: var(--ed-navy);
+            background-color: var(--ed-bg-ivory);
+        }
+
+        .ed-floor-tab.active {
+            background-color: var(--ed-navy);
+            color: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(30, 41, 59, 0.16);
+        }
+
+        /* 平面圖展示卡片 */
+        .ed-floorplan-card {
+            background-color: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-top: 2px solid var(--ed-gold);
+            border-radius: var(--radius-md);
+            padding: 24px 26px;
+            margin-bottom: 28px;
+            box-shadow: var(--shadow-editorial);
+        }
+
+        .ed-floorplan-frame {
+            background-color: var(--ed-bg-ivory);
+            border: 1px solid var(--ed-border);
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .ed-floorplan-frame img {
+            max-width: 100%;
+            max-height: 440px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
+            border-radius: 6px;
+        }
+
+        /* 教室卡片網格 */
+        .ed-rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .ed-room-card {
+            background-color: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-left: 3px solid var(--ed-navy);
+            border-radius: var(--radius-md);
+            padding: 22px 24px;
+            box-shadow: var(--shadow-editorial);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: var(--transition-smooth);
+        }
+
+        .ed-room-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--ed-border-strong);
+            border-left-color: var(--ed-gold);
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+        }
+
+        .ed-room-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .ed-room-name {
+            font-family: var(--font-serif);
+            font-size: 18.5px;
+            font-weight: 800;
+            color: var(--ed-navy);
+            margin: 0;
+        }
+
+        .ed-room-code-pill {
+            flex-shrink: 0;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background-color: var(--ed-surface-warm);
+            border: 1px solid var(--ed-border-strong);
+            color: var(--ed-navy);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .ed-room-meta {
+            font-size: 13.5px;
+            line-height: 1.7;
+            color: var(--ed-ink);
+            margin-bottom: 18px;
+        }
+
+        .ed-room-meta p {
+            margin: 0 0 6px;
+        }
+
+        .ed-room-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding-top: 14px;
+            border-top: 1px solid var(--ed-border);
+        }
+
+        .ed-page-footer {
+            text-align: center;
+            padding: 20px 24px;
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            border-top: 1px solid var(--ed-border);
+            background-color: var(--ed-surface-warm);
+        }
+
+        @media (max-width: 720px) {
+            .ed-floor-nav {
+                grid-template-columns: 1fr;
+            }
+            .ed-room-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="ed-masthead">
+        <div class="ed-masthead-left">
+            <span class="ed-masthead-sub">FLOOR PLANS &amp; CLASSROOM DIRECTORY</span>
+            <h1 class="ed-masthead-title" id="floor-title">樓層教室查詢</h1>
+        </div>
+        <div class="ed-masthead-right"></div>
+    </header>
+
+    <main class="ed-container">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+            <a href="searchings.html" class="ed-btn ed-btn-outline ed-btn-sm">← 返回空間導覽總覽</a>
+            <span id="room-count-badge" style="font-size: 13px; color: var(--ed-ink-muted); font-weight: 600;"></span>
         </div>
 
-        <img class="floor-map room-floor-map" id="floor-map" src="../image/aa.jpg" alt="管理學院 2 樓教室平面圖">
-
-        <nav class="room-floor-nav" aria-label="選擇教室樓層">
-            <a href="rooms.html?floor=2" data-floor="2">2 樓</a>
-            <a href="rooms.html?floor=3" data-floor="3">3 樓</a>
-            <a href="rooms.html?floor=4" data-floor="4">4 樓</a>
+        <!-- 樓層切換橫幅 -->
+        <nav class="ed-floor-nav" aria-label="選擇教室樓層">
+            <a class="ed-floor-tab" href="rooms.html?floor=2" data-floor="2">2 樓教室</a>
+            <a class="ed-floor-tab" href="rooms.html?floor=3" data-floor="3">3 樓教室</a>
+            <a class="ed-floor-tab" href="rooms.html?floor=4" data-floor="4">4 樓教室</a>
         </nav>
 
-        <section id="room-list" class="room-list" aria-live="polite">
-            <p class="room-list-message">正在載入教室資料...</p>
+        <!-- 樓層平面圖卡片 -->
+        <section class="ed-floorplan-card">
+            <span class="ed-section-label">ARCHITECTURAL FLOOR PLAN</span>
+            <h2 class="ed-heading" id="floorplan-heading" style="font-size: 18px; margin-bottom: 14px;">樓層空間配置平面圖</h2>
+            <div class="ed-floorplan-frame">
+                <img id="floor-map" src="../image/aa.jpg" alt="管理學院 2 樓教室平面圖">
+            </div>
+        </section>
+
+        <!-- 教室卡片列表 -->
+        <section id="room-list" class="ed-rooms-grid" aria-live="polite">
+            <div class="ed-card" style="grid-column: 1 / -1; text-align: center; color: var(--ed-ink-muted);">
+                正在載入教室資料...
+            </div>
         </section>
     </main>
 
-    <footer>管理學院 · 專屬服務入口</footer>
+    <footer class="ed-page-footer">
+        國立暨南國際大學管理學院 · 空間與教學整合服務入口
+    </footer>
 
+    <script src="editorial_ui.js"></script>
     <script>
-        const userData = JSON.parse(localStorage.getItem('user') || 'null');
-        const navAuthArea = document.getElementById('nav-auth-area');
-
-        if (userData) {
-            const roleName = userData.role || (userData.role_id === 1 ? 'Admin' : userData.role_id === 2 ? 'Teacher' : 'User');
-            navAuthArea.innerHTML = `
-                <span>您好，<strong>${userData.username}</strong></span>
-                <span class="role-badge">${roleName}</span>
-                <button class="btn-logout" onclick="logout()">登出</button>
-            `;
-        } else {
-            navAuthArea.innerHTML = `
-                <a href="login.html" class="btn-nav">登入 / 註冊</a>
-            `;
-        }
-
-        function logout() {
-            localStorage.removeItem('user');
-            window.location.reload();
-        }
-
-        function escapeHtml(value) {
-            return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#39;'
-            })[character]);
-        }
-
         function getRoomFloor(room) {
             const savedFloor = String(room.floor || '').trim();
             const savedFloorMatch = savedFloor.match(/^(?:第)?([234])(?:樓|層|F)?$/i);
@@ -77,75 +227,108 @@
 
         const selectedFloor = new URLSearchParams(window.location.search).get('floor');
         const floor = ['2', '3', '4'].includes(selectedFloor) ? selectedFloor : '2';
-        const floorTitle = document.getElementById('floor-title');
-        const floorMap = document.getElementById('floor-map');
-        const roomList = document.getElementById('room-list');
+
         const floorMaps = {
             '2': { src: '../image/aa.jpg', alt: '管理學院 2 樓教室平面圖' },
             '3': { src: '../image/bb.jpg', alt: '管理學院 3 樓教室平面圖' },
             '4': { src: '../image/cc.jpg', alt: '管理學院 4 樓教室平面圖' }
         };
-        floorTitle.textContent = `${floor} 樓教室`;
-        floorMap.src = floorMaps[floor].src;
-        floorMap.alt = floorMaps[floor].alt;
 
-        document.querySelectorAll('.room-floor-nav a').forEach(link => {
+        document.getElementById('floor-title').textContent = `管理學院 ${floor} 樓教室查詢`;
+        document.getElementById('floorplan-heading').textContent = `管理學院 ${floor} 樓空間配置平面圖`;
+        const floorMapEl = document.getElementById('floor-map');
+        floorMapEl.src = floorMaps[floor].src;
+        floorMapEl.alt = floorMaps[floor].alt;
+
+        document.querySelectorAll('.ed-floor-tab').forEach(link => {
             if (link.dataset.floor === floor) {
                 link.classList.add('active');
                 link.setAttribute('aria-current', 'page');
             }
         });
 
+        async function goBookRoom(roomId) {
+            const user = EditorialUI.getUser();
+            const target = `bookings.html?room_id=${encodeURIComponent(roomId)}`;
+            if (user) {
+                window.location.href = target;
+                return;
+            }
+            const ok = await EditorialUI.confirm(
+                '預約借用教室需先登入已通過審核的管院帳號。\n\n是否立即前往登入頁面？',
+                '需要登入帳號'
+            );
+            if (ok) {
+                window.location.href = `login.html?redirect=${encodeURIComponent(target)}`;
+            }
+        }
+
         async function loadRooms() {
+            const roomList = document.getElementById('room-list');
+            const countBadge = document.getElementById('room-count-badge');
+
             try {
-                const response = await fetch('http://127.0.0.1:5000/api/spaces');
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const data = await response.json();
+                const data = await EditorialUI.apiFetch('/api/spaces');
                 if (!Array.isArray(data.rooms)) throw new Error('教室資料格式錯誤');
 
                 const rooms = data.rooms
                     .filter(room => getRoomFloor(room) === floor)
                     .sort((a, b) => String(a.room_code || '').localeCompare(String(b.room_code || ''), 'zh-TW', { numeric: true }));
 
+                countBadge.textContent = `${floor} 樓共收錄 ${rooms.length} 間空間`;
+
                 if (rooms.length === 0) {
-                    roomList.innerHTML = '<p class="room-list-message">目前沒有此樓層的教室資料。</p>';
+                    roomList.innerHTML = `
+                        <div class="ed-card" style="grid-column: 1 / -1; text-align: center; color: var(--ed-ink-muted);">
+                            目前尚無 ${floor} 樓的教室資料。
+                        </div>
+                    `;
                     return;
                 }
 
                 roomList.innerHTML = rooms.map(room => {
                     const roomName = room.name || room.room_code || '未命名教室';
+                    const capText = room.capacity == null ? '未提供' : `${room.capacity} 人`;
+                    const equipText = room.equipment ? EditorialUI.escapeHtml(room.equipment) : '標準教學設備';
+                    const descHtml = room.description
+                        ? `<p style="color: var(--ed-ink-muted);">${EditorialUI.escapeHtml(room.description)}</p>`
+                        : '';
+
                     return `
-                        <details class="room-info-card">
-                            <summary class="room-info-summary">
-                                <div class="room-info-heading">
-                                    <h2>${escapeHtml(roomName)}</h2>
-                                    ${room.room_code ? `<span>${escapeHtml(room.room_code)}</span>` : ''}
+                        <article class="ed-room-card">
+                            <div>
+                                <div class="ed-room-top">
+                                    <h2 class="ed-room-name">${EditorialUI.escapeHtml(roomName)}</h2>
+                                    ${room.room_code ? `<span class="ed-room-code-pill">${EditorialUI.escapeHtml(room.room_code)}</span>` : ''}
                                 </div>
-                                <p class="room-capacity">容納人數：${escapeHtml(room.capacity == null ? '未提供' : `${room.capacity} 人`)}</p>
-                                ${room.description ? `<p>${escapeHtml(room.description)}</p>` : ''}
-                                <p class="room-equipment"><strong>設備</strong>${room.equipment ? `：${escapeHtml(room.equipment)}` : '：未提供'}</p>
-                                <span class="room-open-hint">點選查看功能</span>
-                            </summary>
-                            <div class="room-actions">
-                                <a class="room-action-card" href="bookings.html?room_id=${encodeURIComponent(room.id)}">
-                                    <strong>租借</strong>
-                                    <span>前往空間與物品預約借用</span>
-                                </a>
-                                <a class="room-action-card" href="panorama.html">
-                                    <strong>教室 3D 全景</strong>
-                                    <span>開啟示範 360 度環景</span>
+                                <div class="ed-room-meta">
+                                    <p><strong>容納人數：</strong>${EditorialUI.escapeHtml(capText)}</p>
+                                    <p><strong>教室配備：</strong>${equipText}</p>
+                                    ${descHtml}
+                                </div>
+                            </div>
+
+                            <div class="ed-room-actions">
+                                <button type="button" class="ed-btn ed-btn-primary ed-btn-sm" onclick="goBookRoom(${room.id})">
+                                    前往預約借用
+                                </button>
+                                <a class="ed-btn ed-btn-outline ed-btn-sm" href="panorama.html?room_id=${encodeURIComponent(room.id)}">
+                                    查看 360° 環景
                                 </a>
                             </div>
-                        </details>
+                        </article>
                     `;
                 }).join('');
             } catch (error) {
-                console.error('載入教室資料失敗：', error);
-                roomList.innerHTML = '<p class="room-list-message room-list-error">無法載入教室資料，請確認後端服務已啟動後重新整理。</p>';
+                roomList.innerHTML = `
+                    <div class="ed-card" style="grid-column: 1 / -1; text-align: center; color: #8F3D3D;">
+                        無法載入教室資料（${EditorialUI.escapeHtml(error.message)}），請確認後端服務已啟動。
+                    </div>
+                `;
             }
         }
 
-        loadRooms();
+        document.addEventListener('DOMContentLoaded', loadRooms);
     </script>
 </body>
 </html>
