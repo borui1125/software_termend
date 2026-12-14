@@ -1,97 +1,183 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>360 度環景示範 - Jordan Pond</title>
+    <title>360 度實景環景導覽 — 國立暨南國際大學管理學院</title>
+    <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="vendor/pannellum/pannellum.css">
     <style>
-        html,
         body {
-            width: 100%;
-            height: 100%;
+            background-color: var(--ed-bg-ivory, #FAF8F5);
+            color: var(--ed-ink, #1E242B);
             margin: 0;
-        }
-
-        body {
-            display: flex;
             min-height: 100vh;
-            flex-direction: column;
-            background: #0f172a;
-            color: #f8fafc;
-            font-family: Arial, "Noto Sans TC", sans-serif;
-        }
-
-        .panorama-header {
             display: flex;
-            align-items: center;
-            gap: 20px;
-            padding: 14px 24px;
-            background: #111827;
+            flex-direction: column;
         }
 
-        .panorama-header a {
-            color: #bfdbfe;
-            text-decoration: none;
-        }
-
-        .panorama-header a:hover,
-        .panorama-header a:focus-visible {
-            color: #ffffff;
-            text-decoration: underline;
-        }
-
-        .panorama-header h1 {
-            margin: 0;
-            font-size: 18px;
-        }
-
-        #panorama {
+        .ed-pano-main {
             flex: 1;
-            min-height: 320px;
+            max-width: 1320px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 28px 24px 48px;
+            display: flex;
+            flex-direction: column;
         }
 
-        .panorama-credit {
-            margin: 0;
-            padding: 10px 16px;
-            color: #cbd5e1;
-            font-size: 13px;
+        .ed-pano-card {
+            flex: 1;
+            background-color: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-top: 2px solid var(--ed-gold);
+            border-radius: var(--radius-md);
+            padding: 22px 24px;
+            box-shadow: var(--shadow-editorial);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ed-pano-viewport {
+            width: 100%;
+            height: 62vh;
+            min-height: 380px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--ed-border-strong);
+            background-color: #1E293B;
+        }
+
+        .ed-pano-caption {
+            margin-top: 14px;
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .ed-pano-caption a {
+            color: var(--ed-navy);
+            font-weight: 600;
+        }
+
+        .ed-page-footer {
             text-align: center;
-        }
-
-        .panorama-credit a {
-            color: #bfdbfe;
-        }
-
-        @media (max-width: 560px) {
-            .panorama-header {
-                align-items: flex-start;
-                flex-direction: column;
-                gap: 8px;
-            }
+            padding: 18px 24px;
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            border-top: 1px solid var(--ed-border);
+            background-color: var(--ed-surface-warm);
         }
     </style>
 </head>
 <body>
-    <header class="panorama-header">
-        <a href="searchings.html">← 返回空間與設備查詢</a>
-        <h1>360 度環景示範：Jordan Pond</h1>
+    <header class="ed-masthead">
+        <div class="ed-masthead-left">
+            <span class="ed-masthead-sub">360° IMMERSIVE PANORAMA</span>
+            <h1 class="ed-masthead-title" id="pano-page-title">360 度實景環景導覽</h1>
+        </div>
+        <div class="ed-masthead-right"></div>
     </header>
-    <main id="panorama" aria-label="Jordan Pond 360 度環景"></main>
-    <p class="panorama-credit">
-        示範全景圖：Jordan Pond，Matthew Petroff；
-        <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>
-    </p>
 
+    <main class="ed-pano-main">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a href="searchings.html" class="ed-btn ed-btn-outline ed-btn-sm">← 返回空間導覽總覽</a>
+                <a href="rooms.html" class="ed-btn ed-btn-outline ed-btn-sm" id="back-to-floor-btn">瀏覽樓層教室</a>
+            </div>
+            <button type="button" class="ed-btn ed-btn-primary ed-btn-sm hidden" id="book-this-room-btn">
+                預約借用此教室 →
+            </button>
+        </div>
+
+        <section class="ed-pano-card">
+            <span class="ed-section-label">INTERACTIVE VIEWER</span>
+            <h2 class="ed-heading" id="pano-room-heading" style="font-size: 18px; margin-bottom: 14px;">
+                管理學院示範空間環景（Jordan Pond）
+            </h2>
+
+            <div id="panorama" class="ed-pano-viewport" aria-label="360 度實景環景檢視器"></div>
+
+            <div class="ed-pano-caption">
+                <span>操作提示：按住滑鼠左鍵拖曳可 360 度環顧四周，滾動滑鼠滾輪可縮放視野。</span>
+                <span id="pano-credit-text">
+                    示範全景圖：Jordan Pond，Matthew Petroff（<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>）
+                </span>
+            </div>
+        </section>
+    </main>
+
+    <footer class="ed-page-footer">
+        國立暨南國際大學管理學院 · 空間與教學整合服務入口
+    </footer>
+
+    <script src="editorial_ui.js"></script>
     <script src="vendor/pannellum/libpannellum.js"></script>
     <script src="vendor/pannellum/pannellum.js"></script>
     <script>
-        pannellum.viewer('panorama', {
-            type: 'equirectangular',
-            panorama: 'panoramas/jordan-pond.jpg',
-            title: 'Jordan Pond',
-            author: 'Matthew Petroff',
-            autoLoad: true
+        document.addEventListener('DOMContentLoaded', async () => {
+            const roomId = new URLSearchParams(window.location.search).get('room_id');
+            let panoSrc = 'panoramas/jordan-pond.jpg';
+            let panoTitle = '管理學院示範空間環景（Jordan Pond）';
+            let panoAuthor = 'Matthew Petroff';
+
+            if (roomId) {
+                try {
+                    const data = await EditorialUI.apiFetch('/api/spaces');
+                    const room = (data.rooms || []).find(r => String(r.id) === String(roomId));
+                    if (room) {
+                        const label = room.name && room.name !== room.room_code
+                            ? `${room.room_code} · ${room.name}`
+                            : (room.room_code || room.name);
+                        panoTitle = `${label} — 360 度空間環景`;
+                        document.getElementById('pano-page-title').textContent = panoTitle;
+                        document.getElementById('pano-room-heading').textContent = panoTitle;
+
+                        if (room.floor) {
+                            const floorNum = String(room.floor).replace(/[^\d]/g, '');
+                            if (floorNum) {
+                                document.getElementById('back-to-floor-btn').href = `rooms.html?floor=${floorNum}`;
+                            }
+                        }
+
+                        if (room.panorama_url) {
+                            panoSrc = room.panorama_url;
+                            panoAuthor = '國立暨南國際大學管理學院';
+                            document.getElementById('pano-credit-text').textContent = '影像來源：國立暨南國際大學管理學院空間圖資';
+                        }
+
+                        const bookBtn = document.getElementById('book-this-room-btn');
+                        bookBtn.classList.remove('hidden');
+                        bookBtn.addEventListener('click', async () => {
+                            const target = `bookings.html?room_id=${encodeURIComponent(room.id)}`;
+                            if (EditorialUI.getUser()) {
+                                window.location.href = target;
+                                return;
+                            }
+                            const ok = await EditorialUI.confirm(
+                                '預約借用教室需先登入已通過審核的管院帳號。\n\n是否立即前往登入頁面？',
+                                '需要登入帳號'
+                            );
+                            if (ok) {
+                                window.location.href = `login.html?redirect=${encodeURIComponent(target)}`;
+                            }
+                        });
+                    }
+                } catch (e) {
+                    // 若未連上後端則自動降級顯示預設示範環景
+                }
+            }
+
+            pannellum.viewer('panorama', {
+                type: 'equirectangular',
+                panorama: panoSrc,
+                title: panoTitle,
+                author: panoAuthor,
+                autoLoad: true
+            });
         });
     </script>
 </body>
