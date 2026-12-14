@@ -1,199 +1,866 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>課程排課 - 管院小幫手</title>
+    <title>課程排課與週曆系統 — 國立暨南國際大學管理學院</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
     <style>
-        :root {
-            --color-primary: #738493; --color-primary-dark: #5c6b78; --color-mist-blue: #b8c2ca; --color-sage-grey: #cad1ce;
-            --bg-surface: #ffffff; --text-main: #333d45; --text-muted: #55626c; --border-light: #dce2e5;
-            --wish: #7a4a00;
-            --wish-bg: #fde9c4;
-            --danger: #b4534c;
-            --danger-bg: #f7e6e4;
-            --ok: #738493;
+        body {
+            background-color: var(--ed-bg-ivory, #FAF8F5);
+            color: var(--ed-ink, #1E242B);
+            margin: 0;
         }
 
-        /* 統一導覽列與「返回服務總覽」按鈕樣式 */
-        .navbar {
-            background-color: rgba(255, 255, 255, 0.96) !important;
-            border-bottom: 1px solid #D1D1CD !important;
+        :root {
+            --wish: #826534;
+            --wish-bg: #F7F1E3;
+            --danger: #993B3B;
+            --danger-bg: #F7ECEC;
         }
-        .nav-right {
+
+        .ed-course-container {
+            max-width: 1380px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 26px 28px 64px;
+        }
+
+        /* 頂部操作工具列 */
+        .ed-action-bar {
             display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .ed-role-desc {
+            font-size: 13.5px;
+            color: var(--ed-ink-muted);
+            line-height: 1.6;
+            max-width: 720px;
+        }
+
+        .head-btns {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        /* 提醒橫幅 */
+        .notice {
+            display: flex;
+            justify-content: space-between;
             align-items: center;
             gap: 14px;
-        }
-        .btn-nav-outline {
+            flex-wrap: wrap;
             background: #FFFFFF;
-            border: 1px solid #ADABA4;
-            color: #262F34;
-            padding: 7px 15px;
+            border: 1px solid var(--ed-border);
+            border-left: 3px solid var(--ed-gold);
+            color: var(--ed-ink);
+            border-radius: var(--radius-md);
+            padding: 14px 20px;
+            margin-bottom: 20px;
+            font-size: 13.5px;
+            line-height: 1.6;
+            box-shadow: var(--shadow-editorial);
+        }
+
+        .notice-btns {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* 雜誌風數據統計條 */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .stat {
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            box-shadow: var(--shadow-editorial);
+        }
+
+        .stat b {
+            display: block;
+            font-family: var(--font-serif);
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--ed-navy);
+            line-height: 1.15;
+            margin-bottom: 4px;
+        }
+
+        .stat span {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--ed-ink-muted);
+        }
+
+        .stat.warn {
+            border-top: 2px solid var(--ed-gold);
+        }
+
+        .stat.warn b {
+            color: var(--wish);
+        }
+
+        .stat.bad {
+            border-top: 2px solid var(--danger);
+        }
+
+        .stat.bad b {
+            color: var(--danger);
+        }
+
+        /* 篩選與圖例列 */
+        .filters {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .filters select {
+            padding: 8px 14px;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: 999px;
+            background: #FFFFFF;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--ed-navy);
+            cursor: pointer;
+        }
+
+        .seg {
+            display: inline-flex;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: 999px;
+            overflow: hidden;
+            background: #FFFFFF;
+            padding: 2px;
+        }
+
+        .seg button {
+            border: none;
+            background: none;
+            padding: 6px 15px;
             border-radius: 999px;
             font-size: 13px;
             font-weight: 600;
-            text-decoration: none;
-            transition: all 0.2s ease;
+            cursor: pointer;
+            color: var(--ed-ink-muted);
+            transition: var(--transition-smooth);
         }
-        .btn-nav-outline:hover {
-            border-color: #2B3A4C;
-            background-color: #2B3A4C;
+
+        .seg button.on {
+            background: var(--ed-navy);
             color: #FFFFFF;
         }
 
-        .page { max-width: 1320px; margin: 0 auto; padding: 28px 24px 56px; }
+        .legend {
+            display: flex;
+            gap: 8px 16px;
+            flex-wrap: wrap;
+            align-items: center;
+            font-size: 12.5px;
+            color: var(--ed-ink);
+            margin-bottom: 18px;
+            padding: 10px 14px;
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-radius: var(--radius-sm);
+        }
 
-        /* 頁首：標題在左，主要操作在右 */
-        .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-        .page-head h1 { font-size: 28px; color: var(--text-main); letter-spacing: .5px; }
-        .page-head p { color: var(--text-muted); font-size: 14px; margin-top: 6px; }
-        .btn-add { background: var(--color-primary); color: #fff; border: none; border-radius: 8px; padding: 11px 20px; font-size: 15px; cursor: pointer; }
-        .btn-add:hover { background: var(--color-primary-dark); }
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+        }
 
-        /* 統計列：用一條線區隔，不做成卡片 */
-        .stats { display: flex; gap: 36px; padding: 14px 0; margin-bottom: 18px; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light); flex-wrap: wrap; }
-        .stat b { font-size: 26px; font-weight: 600; color: var(--text-main); margin-right: 6px; }
-        .stat span { font-size: 13px; color: var(--text-muted); }
-        .stat.bad b { color: var(--danger); }
+        .legend i {
+            display: inline-block;
+            width: 13px;
+            height: 13px;
+            border-radius: 4px;
+            margin-right: 6px;
+            box-sizing: border-box;
+        }
 
-        /* 篩選列 */
-        .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
-        .filters select { padding: 8px 12px; border: 1px solid var(--border-light); border-radius: 8px; background: #fff; font-size: 14px; color: var(--text-main); }
-        .seg { display: inline-flex; border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; background: #fff; }
-        .seg button { border: none; background: none; padding: 8px 14px; font-size: 14px; cursor: pointer; color: var(--text-muted); }
-        .seg button.on { background: var(--color-primary); color: #fff; }
-        .filters .grow { flex: 1; }
-        .legend { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--text-main); margin-bottom: 14px; }
-        .legend span { display: inline-flex; align-items: center; }
-        .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; box-sizing: border-box; }
-        .legend .sep { width: 1px; height: 16px; background: var(--border-light); }
-        .legend .hint { color: var(--text-muted); }
+        .legend .sep {
+            width: 1px;
+            height: 16px;
+            background: var(--ed-border-strong);
+        }
 
-        /* 主版面：日曆為主，側欄為輔 */
-        .main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; }
-        @media (max-width: 1000px) { .main { grid-template-columns: 1fr; } }
-        .cal-wrap { background: #fff; border: 1px solid var(--border-light); border-radius: 12px; padding: 16px; }
-        .side { background: #fff; border: 1px solid var(--border-light); border-radius: 12px; overflow: hidden; position: sticky; top: 16px; }
-        @media (max-width: 1000px) { .side { position: static; } }
-        .tabs { display: flex; border-bottom: 1px solid var(--border-light); }
-        .tabs button { flex: 1; padding: 13px 8px; border: none; background: #f6f8f9; font-size: 14px; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; }
-        .tabs button.on { background: #fff; color: var(--text-main); border-bottom-color: var(--color-primary); font-weight: 600; }
-        .tabs .count { margin-left: 6px; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--color-sage-grey); }
-        .tabs .count.bad { background: var(--danger-bg); color: var(--danger); }
-        .tab-body { padding: 6px 18px 14px; max-height: 640px; overflow-y: auto; }
+        .legend .hint {
+            color: var(--ed-gold);
+            font-weight: 600;
+        }
 
-        .item { box-shadow: inset 4px 0 0 var(--stripe, transparent); padding-left: 14px !important; display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--border-light); padding: 12px 0; cursor: pointer; font: inherit; color: inherit; }
-        .item:last-child { border-bottom: none; }
-        .item:hover .item-title { color: var(--color-primary-dark); text-decoration: underline; }
-        .item-title { font-size: 15px; font-weight: 600; }
-        .item-meta { font-size: 13px; color: var(--text-muted); margin-top: 3px; line-height: 1.6; }
-        .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; margin-left: 6px; font-weight: 400; background: var(--color-mist-blue); color: var(--text-main); }
-        .badge.wish { background: var(--wish-bg); color: var(--wish); border: 1px dashed #c9922f; }
-        .badge.bad { background: var(--danger-bg); color: var(--danger); }
-        .item.conflict { border-left: 3px solid var(--danger); }
-        .empty { text-align: center; color: var(--text-muted); font-size: 14px; padding: 36px 8px; line-height: 1.8; }
+        .lg-group {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 12px;
+            padding: 3px 10px;
+            background: var(--ed-bg-ivory);
+            border: 1px solid var(--ed-border);
+            border-radius: 999px;
+        }
 
-        /* 日曆樣式微調 */
-        .fc { --fc-border-color: #e3e8ea; --fc-today-bg-color: #f1f5f6; --fc-now-indicator-color: var(--danger); font-size: 13px; }
-        .fc .fc-toolbar-title { font-size: 18px; color: var(--text-main); }
-        .fc .fc-col-header-cell-cushion, .fc .fc-timegrid-slot-label-cushion, .fc .fc-daygrid-day-number { color: var(--text-main); }
-        .fc .fc-button { background: #fff; color: var(--text-main); border: 1px solid var(--border-light); box-shadow: none !important; text-transform: none; }
-        .fc .fc-button:hover { background: #f1f5f6; }
-        .fc .fc-button-primary:not(:disabled).fc-button-active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
-        .fc-event { border-radius: 6px; border-width: 1px; padding: 2px 4px; cursor: pointer; }
-        .ev-title { font-weight: 700; font-size: 13px; line-height: 1.3; white-space: normal; color: inherit; }
-        .ev-sub { font-size: 12px; line-height: 1.3; color: inherit; font-weight: 500; }
-        .ev-line { font-size: 12.5px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; padding: 0 2px; }
-        .fc-daygrid-block-event { margin-bottom: 2px !important; }
-        .fc .fc-more-link { color: var(--color-primary-dark); font-weight: 600; }
-        .badge.mine { background: #2f5d7c; color: #fff; }
-        .badge.follow { background: #2f6b3d; color: #fff; }
-        .item-warn { font-size: 13px; color: var(--danger); margin-top: 3px; line-height: 1.6; }
-        .mine-sum { font-size: 13px; color: var(--text-muted); padding: 10px 0 4px; line-height: 1.7; }
-        .mine-sum b { color: var(--text-main); }
-        .mine-sum b.bad { color: var(--danger); }
-        .pick-line { font-size: 14px; color: var(--text-main); line-height: 1.9; }
-        .pick-line span { display: inline-block; width: 44px; color: var(--text-muted); }
-        .pick-note { font-size: 13px; color: var(--text-muted); line-height: 1.7; margin: 10px 0 14px; padding-top: 10px; border-top: 1px solid var(--border-light); }
+        .lg-group b {
+            color: var(--ed-navy);
+            font-weight: 700;
+        }
 
-        /* 彈出表單 */
-        dialog { border: none; border-radius: 14px; padding: 0; width: min(480px, 92vw); box-shadow: 0 20px 60px rgba(51, 61, 69, .3); }
-        dialog::backdrop { background: rgba(51, 61, 69, .45); }
-        .dlg-head { padding: 20px 24px 12px; display: flex; justify-content: space-between; align-items: center; }
-        .dlg-head h2 { font-size: 19px; color: var(--text-main); }
-        .dlg-x { border: none; background: none; font-size: 22px; cursor: pointer; color: var(--text-muted); }
-        .dlg-body { padding: 4px 24px 8px; }
-        .field { margin-bottom: 14px; }
-        .field label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 5px; }
-        .field input, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 8px; font-size: 15px; box-sizing: border-box; }
-        .field input:focus, .field select:focus { outline: 2px solid var(--color-mist-blue); border-color: var(--color-primary); }
-        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .dlg-warn { background: var(--danger-bg); color: var(--danger); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; display: none; line-height: 1.6; }
-        .dlg-foot { padding: 14px 24px 22px; display: flex; gap: 10px; align-items: center; }
-        .dlg-foot .sp { flex: 1; }
-        .btn-del { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 10px 16px; cursor: pointer; }
-        .btn-del:hover { background: var(--danger-bg); }
-        .hidden { display: none !important; }
-        .head-btns { display: flex; gap: 10px; align-items: center; }
-        .status-line { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
-        .btn-sched { background: #fff; border: 1px solid var(--color-primary); color: var(--color-primary-dark); border-radius: 8px; padding: 10px 16px; cursor: pointer; font-size: 14px; }
-        .btn-sched:hover { background: #eef2f4; }
+        /* 主版面：左側週日曆為主，右側清單與衝突側欄為輔 */
+        .main {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 350px;
+            gap: 24px;
+            align-items: start;
+        }
 
-        /* 提醒列、放假日、圖例分組 */
-        .notice { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff3d1; border: 1px solid #e0b04a; color: #4d3200; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; line-height: 1.6; }
-        .notice-btns { display: flex; gap: 8px; }
-        .notice .btn-add { padding: 8px 16px; font-size: 14px; }
-        .stat.warn b { color: #9a5b00; }
-        .badge.hol { background: #fde0de; color: #8f1d17; }
-        .badge.series { background: #e3e8ec; color: #33414b; }
-        .lg-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 10px; background: #f3f5f6; border-radius: 8px; }
-        .lg-group b { color: var(--text-main); font-weight: 700; }
-        .hol-tag { display: block; font-size: 11px; line-height: 1.3; color: #b3261e; font-weight: 600; }
-        .fc .fc-daygrid-day-top { flex-direction: column; align-items: flex-end; }
-        .fc .fc-bg-event { opacity: .2; }
-        .chk-row { display: flex; gap: 6px; flex-wrap: wrap; }
-        .chk { position: relative; cursor: pointer; }
-        .chk input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-        .chk span { display: inline-block; min-width: 38px; text-align: center; padding: 7px 0; border: 1px solid var(--border-light); border-radius: 8px; font-size: 14px; color: var(--text-main); background: #fff; }
-        .chk input:checked + span { background: var(--color-primary); border-color: var(--color-primary-dark); color: #fff; font-weight: 600; }
-        .chk input:focus-visible + span { outline: 2px solid var(--color-primary-dark); outline-offset: 2px; }
-        .quick { font-size: 13px; color: var(--text-muted); margin: -4px 0 14px; display: flex; gap: 8px; align-items: center; }
-        .btn-mini { border: 1px solid var(--border-light); background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 13px; color: var(--text-main); }
-        .btn-mini:hover { background: #eef2f4; }
-        .rec-preview { background: #eef3f6; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: var(--text-main); line-height: 1.7; margin-bottom: 4px; }
-        .scope-text { font-size: 15px; line-height: 1.8; color: var(--text-main); margin: 4px 0 8px; }
-        .scope-foot { flex-wrap: wrap; }
-        .hol-form { display: grid; grid-template-columns: 1fr; gap: 0; }
-        #hol-list { max-height: 300px; overflow-y: auto; border-top: 1px solid var(--border-light); margin-top: 8px; }
-        .hol-row { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border-light); font-size: 14px; }
-        .hol-row .hol-date { color: var(--text-muted); white-space: nowrap; }
-        .hol-row .hol-name { flex: 1; }
-        .hol-del { border: none; background: none; color: var(--danger); cursor: pointer; font-size: 13px; }
-        .hol-del:hover { text-decoration: underline; }
-        #toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); background: #333d45; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 14px; display: none; z-index: 999; max-width: 90vw; line-height: 1.6; }
-        #toast.warn { background: var(--danger); }
-        @media (prefers-reduced-motion: no-preference) { .btn-add, .item-title { transition: background .15s, color .15s; } }
+        @media (max-width: 1040px) {
+            .main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .cal-wrap {
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            box-shadow: var(--shadow-editorial);
+        }
+
+        .side {
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            position: sticky;
+            top: 92px;
+            box-shadow: var(--shadow-editorial);
+        }
+
+        @media (max-width: 1040px) {
+            .side {
+                position: static;
+            }
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--ed-border);
+            background: var(--ed-bg-ivory);
+        }
+
+        .tabs button {
+            flex: 1;
+            padding: 13px 8px;
+            border: none;
+            background: transparent;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--ed-ink-muted);
+            border-bottom: 2px solid transparent;
+            transition: var(--transition-smooth);
+        }
+
+        .tabs button.on {
+            background: #FFFFFF;
+            color: var(--ed-navy);
+            border-bottom-color: var(--ed-gold);
+            font-weight: 700;
+        }
+
+        .tabs .count {
+            margin-left: 6px;
+            font-size: 11.5px;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: var(--ed-surface-warm);
+            color: var(--ed-navy);
+        }
+
+        .tabs .count.bad {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .tab-body {
+            padding: 8px 18px 16px;
+            max-height: 660px;
+            overflow-y: auto;
+        }
+
+        /* 側欄清單項目 */
+        .item {
+            box-shadow: inset 3px 0 0 var(--stripe, var(--ed-navy));
+            padding: 12px 6px 12px 14px;
+            display: block;
+            width: 100%;
+            text-align: left;
+            background: none;
+            border: none;
+            border-bottom: 1px solid var(--ed-border);
+            cursor: pointer;
+            font: inherit;
+            color: inherit;
+            transition: background-color 0.15s ease;
+        }
+
+        .item:last-child {
+            border-bottom: none;
+        }
+
+        .item:hover {
+            background-color: var(--ed-bg-ivory);
+        }
+
+        .item:hover .item-title {
+            color: var(--ed-navy);
+        }
+
+        .item-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--ed-ink);
+        }
+
+        .item-meta {
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            margin-top: 4px;
+            line-height: 1.6;
+        }
+
+        .badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 1px 8px;
+            border-radius: 999px;
+            margin-left: 6px;
+            font-weight: 600;
+            background: #EBF3EE;
+            color: #2E5E47;
+        }
+
+        .badge.wish {
+            background: var(--wish-bg);
+            color: var(--wish);
+            border: 1px dashed #C7A876;
+        }
+
+        .badge.bad {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+        .badge.hol {
+            background: #F7ECEC;
+            color: #8F3D3D;
+        }
+
+        .badge.series {
+            background: var(--ed-surface-warm);
+            color: var(--ed-navy);
+        }
+
+        .badge.mine {
+            background: var(--ed-navy);
+            color: #FFFFFF;
+        }
+
+        .badge.follow {
+            background: #2E5E47;
+            color: #FFFFFF;
+        }
+
+        .item.conflict {
+            box-shadow: inset 3px 0 0 var(--danger);
+        }
+
+        .item-warn {
+            font-size: 12.5px;
+            color: var(--danger);
+            margin-top: 4px;
+            font-weight: 600;
+        }
+
+        .mine-sum {
+            font-size: 13px;
+            color: var(--ed-ink-muted);
+            padding: 10px 0 6px;
+            line-height: 1.7;
+            border-bottom: 1px solid var(--ed-border);
+        }
+
+        .mine-sum b {
+            color: var(--ed-navy);
+        }
+
+        .mine-sum b.bad {
+            color: var(--danger);
+        }
+
+        .empty {
+            text-align: center;
+            color: var(--ed-ink-muted);
+            font-size: 13.5px;
+            padding: 36px 8px;
+            line-height: 1.8;
+        }
+
+        /* FullCalendar 精品雜誌視覺微調 */
+        .fc {
+            --fc-border-color: #EAE5DD;
+            --fc-today-bg-color: #FCF9F2;
+            --fc-now-indicator-color: var(--danger);
+            font-size: 13px;
+        }
+
+        .fc .fc-toolbar-title {
+            font-family: var(--font-serif);
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--ed-navy);
+        }
+
+        .fc .fc-col-header-cell-cushion,
+        .fc .fc-timegrid-slot-label-cushion,
+        .fc .fc-daygrid-day-number {
+            color: var(--ed-navy);
+            font-weight: 600;
+        }
+
+        .fc .fc-button {
+            background: #FFFFFF;
+            color: var(--ed-navy);
+            border: 1px solid var(--ed-border-strong);
+            box-shadow: none !important;
+            text-transform: none;
+            font-weight: 600;
+            font-size: 13px;
+            padding: 6px 12px;
+        }
+
+        .fc .fc-button:hover {
+            background: var(--ed-surface-warm);
+            border-color: var(--ed-navy);
+        }
+
+        .fc .fc-button-primary:not(:disabled).fc-button-active {
+            background: var(--ed-navy);
+            border-color: var(--ed-navy);
+            color: #FFFFFF;
+        }
+
+        .fc-event {
+            border-radius: 6px;
+            border-width: 1px;
+            padding: 3px 5px;
+            cursor: pointer;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .fc-event:hover {
+            z-index: 30 !important;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.24) !important;
+        }
+
+        .ev-title {
+            font-weight: 700;
+            font-size: 12px;
+            line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: inherit;
+        }
+
+        .ev-sub {
+            font-size: 11px;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: inherit;
+            opacity: 0.92;
+        }
+
+        .ev-line {
+            font-size: 12px;
+            line-height: 1.45;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: inherit;
+            padding: 0 2px;
+        }
+
+        .fc-daygrid-block-event {
+            margin-bottom: 2px !important;
+        }
+
+        .fc .fc-more-link {
+            color: var(--ed-navy);
+            font-weight: 700;
+        }
+
+        .hol-tag {
+            display: block;
+            font-size: 11px;
+            line-height: 1.3;
+            color: var(--danger);
+            font-weight: 700;
+        }
+
+        .fc .fc-daygrid-day-top {
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .fc .fc-bg-event {
+            opacity: .22;
+        }
+
+        /* 彈出表單 (Dialog) 雜誌精品風格 */
+        dialog {
+            border: 1px solid var(--ed-border);
+            border-top: 3px solid var(--ed-gold);
+            border-radius: 16px;
+            padding: 0;
+            width: min(490px, 92vw);
+            background: #FFFFFF;
+            color: var(--ed-ink);
+            box-shadow: 0 24px 56px rgba(15, 23, 42, 0.2);
+            margin: auto;
+        }
+
+        dialog::backdrop {
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(3px);
+        }
+
+        .dlg-head {
+            padding: 20px 24px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--ed-border);
+            background: var(--ed-bg-ivory);
+        }
+
+        .dlg-head h2 {
+            font-family: var(--font-serif);
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--ed-navy);
+            margin: 0;
+        }
+
+        .dlg-x {
+            border: none;
+            background: transparent;
+            outline: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            cursor: pointer;
+            color: var(--ed-ink-muted);
+            line-height: 1;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .dlg-x:hover {
+            background: var(--ed-surface-warm);
+            color: var(--ed-navy);
+        }
+
+        .dlg-x:focus-visible {
+            outline: 2px solid var(--ed-gold);
+            outline-offset: 2px;
+        }
+
+        .dlg-body {
+            padding: 18px 24px 10px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--ed-navy);
+            margin-bottom: 6px;
+        }
+
+        .field input,
+        .field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: var(--radius-sm);
+            background: var(--ed-bg-ivory);
+            font-size: 14px;
+            color: var(--ed-ink);
+            box-sizing: border-box;
+        }
+
+        .field input:focus,
+        .field select:focus {
+            outline: none;
+            background: #FFFFFF;
+            border-color: var(--ed-navy);
+            box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.08);
+        }
+
+        .row2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .dlg-warn {
+            background: var(--danger-bg);
+            color: var(--danger);
+            border: 1px solid #E3C4C4;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13px;
+            margin-bottom: 14px;
+            display: none;
+            line-height: 1.6;
+        }
+
+        .dlg-foot {
+            padding: 14px 24px 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            border-top: 1px solid var(--ed-border);
+        }
+
+        .dlg-foot .sp {
+            flex: 1;
+        }
+
+        .status-line {
+            font-size: 12.5px;
+            color: var(--wish);
+            background: var(--wish-bg);
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+        }
+
+        .pick-line {
+            font-size: 14px;
+            color: var(--ed-ink);
+            line-height: 1.9;
+        }
+
+        .pick-line span {
+            display: inline-block;
+            width: 48px;
+            color: var(--ed-ink-muted);
+            font-weight: 600;
+        }
+
+        .pick-note {
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            line-height: 1.65;
+            margin: 12px 0 8px;
+            padding-top: 10px;
+            border-top: 1px solid var(--ed-border);
+        }
+
+        .chk-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .chk {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .chk input {
+            position: absolute;
+            opacity: 0;
+            inset: 0;
+            cursor: pointer;
+        }
+
+        .chk span {
+            display: inline-block;
+            min-width: 38px;
+            text-align: center;
+            padding: 7px 0;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--ed-navy);
+            background: var(--ed-bg-ivory);
+        }
+
+        .chk input:checked + span {
+            background: var(--ed-navy);
+            border-color: var(--ed-navy);
+            color: #FFFFFF;
+        }
+
+        .quick {
+            font-size: 12.5px;
+            color: var(--ed-ink-muted);
+            margin: -4px 0 14px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn-mini {
+            border: 1px solid var(--ed-border-strong);
+            background: #FFFFFF;
+            border-radius: 999px;
+            padding: 4px 12px;
+            cursor: pointer;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--ed-navy);
+        }
+
+        .btn-mini:hover {
+            background: var(--ed-surface-warm);
+        }
+
+        .rec-preview {
+            background: var(--ed-bg-ivory);
+            border: 1px solid var(--ed-border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13.5px;
+            color: var(--ed-ink);
+            line-height: 1.7;
+            margin-bottom: 4px;
+        }
+
+        .scope-text {
+            font-size: 14.5px;
+            line-height: 1.8;
+            color: var(--ed-ink);
+            margin: 4px 0 8px;
+        }
+
+        .scope-foot {
+            flex-wrap: wrap;
+        }
+
+        #hol-list {
+            max-height: 280px;
+            overflow-y: auto;
+            border-top: 1px solid var(--ed-border);
+            margin-top: 10px;
+        }
+
+        .hol-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 9px 0;
+            border-bottom: 1px solid var(--ed-border);
+            font-size: 13.5px;
+        }
+
+        .hol-row .hol-date {
+            color: var(--ed-ink-muted);
+            white-space: nowrap;
+        }
+
+        .hol-row .hol-name {
+            flex: 1;
+            font-weight: 600;
+        }
+
+        .hol-del {
+            border: none;
+            background: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .hol-del:hover {
+            text-decoration: underline;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--ed-navy);
+            color: #FFFFFF;
+            padding: 12px 22px;
+            border-radius: 999px;
+            font-size: 13.5px;
+            font-weight: 600;
+            display: none;
+            z-index: 2200;
+            max-width: 90vw;
+            line-height: 1.5;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+        }
+
+        #toast.warn {
+            background: var(--danger);
+        }
     </style>
 </head>
 <body>
-    <nav class="navbar">
-        <a href="index.html" class="brand"><img src="photoes/NCNU.png" alt="管院小幫手" class="brand-logo"></a>
-        <div class="nav-right" id="nav-auth-area"></div>
-    </nav>
+    <header class="ed-masthead">
+        <div class="ed-masthead-left">
+            <span class="ed-masthead-sub">COURSE SCHEDULING &amp; WEEKLY CALENDAR</span>
+            <h1 class="ed-masthead-title">課程排課與週日曆系統</h1>
+        </div>
+        <div class="ed-masthead-right"></div>
+    </header>
 
-    <main class="page">
-        <div class="page-head">
-            <div>
-                <h1>課程排課</h1>
-            </div>
+    <main class="ed-course-container">
+        <div class="ed-action-bar">
+            <p class="ed-role-desc" id="role-hint"></p>
             <div class="head-btns">
-                <button class="btn-sched hidden" id="btn-hol">休假日管理</button>
-                <button class="btn-sched hidden" id="btn-rec">一鍵新增每週課程</button>
-                <button class="btn-sched hidden" id="btn-schedule-all">一鍵排定</button>
-                <button class="btn-add hidden" id="btn-new">＋ 新增課程</button>
+                <button class="ed-btn ed-btn-outline ed-btn-sm hidden" id="btn-hol">休假日管理</button>
+                <button class="ed-btn ed-btn-outline ed-btn-sm hidden" id="btn-rec">一鍵新增每週課程</button>
+                <button class="ed-btn ed-btn-gold ed-btn-sm hidden" id="btn-schedule-all">一鍵排定</button>
+                <button class="ed-btn ed-btn-primary ed-btn-sm hidden" id="btn-new">＋ 新增課程</button>
             </div>
         </div>
 
@@ -208,7 +875,7 @@
                 <button data-v="scheduled">已排定</button>
                 <button data-v="wish">待排定</button>
             </div>
-            <button class="btn-secondary hidden" id="flt-mine">只看我的課</button>
+            <button class="ed-btn ed-btn-outline ed-btn-sm hidden" id="flt-mine">只看我的課</button>
         </div>
         <div class="legend" id="legend"></div>
 
@@ -228,6 +895,7 @@
         </div>
     </main>
 
+    <!-- 新增 / 編輯課程彈窗 -->
     <dialog id="dlg">
         <div class="dlg-head"><h2 id="dlg-title">新增課程</h2><button class="dlg-x" id="dlg-x" aria-label="關閉">×</button></div>
         <div class="dlg-body">
@@ -248,13 +916,15 @@
             </div>
         </div>
         <div class="dlg-foot">
-            <button class="btn-del hidden" id="btn-delete">刪除課程</button>
-            <button class="btn-sched hidden" id="btn-schedule"></button>
+            <button class="ed-btn ed-btn-danger ed-btn-sm hidden" id="btn-delete">刪除課程</button>
+            <button class="ed-btn ed-btn-gold ed-btn-sm hidden" id="btn-schedule"></button>
             <span class="sp"></span>
-            <button class="btn-secondary" id="btn-cancel">取消</button>
-            <button class="btn-primary" id="btn-save">儲存</button>
+            <button class="ed-btn ed-btn-outline ed-btn-sm" id="btn-cancel">取消</button>
+            <button class="ed-btn ed-btn-primary ed-btn-sm" id="btn-save">儲存</button>
         </div>
     </dialog>
+
+    <!-- 學生選課彈窗 -->
     <dialog id="dlg-pick">
         <div class="dlg-head"><h2 id="pick-title"></h2><button class="dlg-x" id="pick-x" aria-label="關閉">×</button></div>
         <div class="dlg-body">
@@ -263,11 +933,13 @@
             <div class="pick-note" id="pick-note"></div>
         </div>
         <div class="dlg-foot">
-            <button class="btn-secondary" id="btn-follow"></button>
+            <button class="ed-btn ed-btn-outline ed-btn-sm" id="btn-follow"></button>
             <span class="sp"></span>
-            <button class="btn-primary" id="btn-pick"></button>
+            <button class="ed-btn ed-btn-primary ed-btn-sm" id="btn-pick"></button>
         </div>
     </dialog>
+
+    <!-- 一鍵新增每週課程彈窗 -->
     <dialog id="dlg-rec">
         <div class="dlg-head"><h2>一鍵新增每週課程</h2><button class="dlg-x" id="rec-x" aria-label="關閉">×</button></div>
         <div class="dlg-body">
@@ -293,20 +965,24 @@
         </div>
         <div class="dlg-foot">
             <span class="sp"></span>
-            <button class="btn-secondary" id="btn-rec-cancel">取消</button>
-            <button class="btn-primary" id="btn-rec-save">新增這些課</button>
+            <button class="ed-btn ed-btn-outline ed-btn-sm" id="btn-rec-cancel">取消</button>
+            <button class="ed-btn ed-btn-primary ed-btn-sm" id="btn-rec-save">新增這些課</button>
         </div>
     </dialog>
+
+    <!-- 系列課程套用範圍確認 -->
     <dialog id="dlg-scope">
         <div class="dlg-head"><h2>要套用到哪裡？</h2></div>
         <div class="dlg-body"><p class="scope-text" id="scope-text"></p></div>
         <div class="dlg-foot scope-foot">
-            <button class="btn-secondary" id="scope-cancel">取消</button>
+            <button class="ed-btn ed-btn-outline ed-btn-sm" id="scope-cancel">取消</button>
             <span class="sp"></span>
-            <button class="btn-secondary" id="scope-one"></button>
-            <button class="btn-primary" id="scope-more"></button>
+            <button class="ed-btn ed-btn-outline ed-btn-sm" id="scope-one"></button>
+            <button class="ed-btn ed-btn-primary ed-btn-sm" id="scope-more"></button>
         </div>
     </dialog>
+
+    <!-- 管理員休假日管理彈窗 -->
     <dialog id="dlg-hol">
         <div class="dlg-head"><h2>休假日管理</h2><button class="dlg-x" id="hol-x" aria-label="關閉">×</button></div>
         <div class="dlg-body">
@@ -316,22 +992,19 @@
                 <div class="field"><label for="h-start">開始日期</label><input id="h-start" type="date"></div>
                 <div class="field"><label for="h-end">結束日期（只放一天可不填）</label><input id="h-end" type="date"></div>
             </div>
-            <button class="btn-primary" id="btn-hol-add" style="margin-bottom:6px">新增放假日</button>
+            <button class="ed-btn ed-btn-primary ed-btn-sm" id="btn-hol-add" style="margin-bottom:6px">新增放假日</button>
             <div id="hol-list"></div>
         </div>
         <div class="dlg-foot"></div>
     </dialog>
+
     <div id="toast"></div>
 
+    <script src="editorial_ui.js"></script>
     <script>
         const API = "http://127.0.0.1:5000/api";
-        let me = null;
-        try {
-            const raw = localStorage.getItem("user") || localStorage.getItem("currentUser");
-            me = raw ? JSON.parse(raw) : null;
-        } catch (e) { me = null; }
+        const me = EditorialUI.getUser();
         if (!me) {
-            alert("請先登入後再使用排課功能");
             location.href = "login.html?redirect=courses.html";
         }
         const myId = me && (me.user_id || me.id);
@@ -357,14 +1030,15 @@
         const canMove = c => isAdmin || (isTeacher && isOwn(c));
         const statusText = c => c.status === "wish" ? "待排定" : "已排定";
 
-        const HUES = [212, 28, 152, 276, 338, 184, 46, 244, 94, 304, 16, 126];
+        /* ---------- 配色（精品低飽和學院色票） ---------- */
+        const HUES = [215, 32, 156, 272, 342, 188, 44, 240, 102, 308, 18, 132];
         const hsl = (h, s, l) => `hsl(${h} ${s}% ${l}%)`;
         function swatch(idx) {
             const h = idx < HUES.length ? HUES[idx] : Math.round((idx * 137.508) % 360);
-            const l = Math.floor(idx / HUES.length) % 2 ? 37 : 33;
-            return { solid: hsl(h, 55, l), solidBorder: hsl(h, 55, l - 10), tint: hsl(h, 72, 92), tintText: hsl(h, 62, 16), line: hsl(h, 50, 40) };
+            const l = Math.floor(idx / HUES.length) % 2 ? 36 : 31;
+            return { solid: hsl(h, 46, l), solidBorder: hsl(h, 46, l - 9), tint: hsl(h, 55, 93), tintText: hsl(h, 50, 18), line: hsl(h, 44, 42) };
         }
-        const GREY = { solid: "#55616a", solidBorder: "#3f4a52", tint: "#e6eaed", tintText: "#2b363e", line: "#8c99a3" };
+        const GREY = { solid: "#475569", solidBorder: "#334155", tint: "#F1F5F9", tintText: "#334155", line: "#94A3B8" };
         let courseIdx = new Map(), nameIdx = new Map();
         function buildColorIndex() {
             const uniq = [...new Map(allCourses.map(c => [fkey(c), c])).values()]
@@ -393,37 +1067,11 @@
 
         /* ---------- 版面初始化 ---------- */
         function setupPage() {
-            const avatarContent = me.avatar_url
-                ? `<img src="${esc(me.avatar_url)}" alt="大頭貼" class="nav-avatar-img">`
-                : `<span class="nav-avatar-initial">${esc((me.username || "U").charAt(0))}</span>`;
-
-            $("nav-auth-area").innerHTML = `
-                <a href="index.html" class="btn-nav-outline">← 返回服務總覽</a>
-                <div class="nav-user-menu">
-                    <div class="nav-user-info">
-                        <span class="nav-greeting">您好，<strong>${esc(me.username)}</strong></span>
-                        <span class="nav-role-badge">${esc(role)}</span>
-                    </div>
-                    <div class="nav-avatar-trigger" tabindex="0" aria-label="個人帳號選單">
-                        ${avatarContent}
-                    </div>
-                    <div class="nav-dropdown-card">
-                        <div class="dropdown-header">
-                            <span class="dropdown-header-name">${esc(me.username)}</span>
-                            <span class="dropdown-header-role">目前身分：${esc(role)}</span>
-                        </div>
-                        <a href="profile.html" class="dropdown-item">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                            <span>個人檔案與帳號設定</span>
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <button type="button" class="dropdown-item is-logout" id="btn-logout">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                            <span>登出系統</span>
-                        </button>
-                    </div>
-                </div>`;
-            $("btn-logout").onclick = () => { localStorage.removeItem("user"); localStorage.removeItem("currentUser"); location.href = "index.html"; };
+            $("role-hint").textContent = isAdmin
+                ? "管理員模式：可新增、指派所有課程，直接在週日曆上拖拉（Drag & Drop）調整時間，並檢視全院時間衝突與設定休假日。"
+                : isTeacher
+                ? "授課教師模式：點擊日曆空白處登記排課時段，固定每週課程可使用「一鍵新增每週課程」；拖曳自己的課程可調整時間，確認無衝突後按「排定」。"
+                : "學生模式：僅顯示已排定之正式課程。每門課皆有專屬色標，點擊課程可單堂加入或選整門課；已選課程為深色標示，衝堂時會以紅框提醒。";
 
             if (canEdit) ["btn-new", "btn-rec", "btn-schedule-all"].forEach(id => $(id).classList.remove("hidden"));
             if (isAdmin) {
@@ -455,7 +1103,7 @@
             refresh();
         }
 
-        /* ---------- 資料 ---------- */
+        /* ---------- 資料載入 ---------- */
         async function loadRefs() {
             const rooms = (await fetch(API + "/spaces").then(r => r.json())).rooms || [];
             const opts = rooms.map(r => `<option value="${r.id}">${esc(r.room_code)} ${esc(r.name)}</option>`).join("");
@@ -510,7 +1158,7 @@
             return allCourses.filter(x => x.series_id === c.series_id && x.id !== c.id && (x.course_date + " " + x.start_time) > k);
         }
 
-        /* ---------- 繪製 ---------- */
+        /* ---------- 畫面渲染 ---------- */
         function refresh() { renderNotice(); renderStats(); renderLegend(); renderCalendar(); renderList(); renderConflicts(); renderMine(); }
 
         const myConflicts = () => {
@@ -525,9 +1173,9 @@
             if (!list.length) { box.classList.add("hidden"); return; }
             const clash = list.filter(c => conflictIds.has(c.id)).length;
             box.classList.remove("hidden");
-            box.innerHTML = `<div class="notice-text"><b>${isAdmin ? "有" : "你有"} ${list.length} 堂課還沒排定</b>
-                ${isAdmin ? "（老師登記中）" : ""}— 排定後學生才看得到。${clash ? `其中 <b>${clash}</b> 堂有時間衝突，需要先調整。` : ""}</div>
-                <div class="notice-btns"><button class="btn-sched" id="n-view">只看待排定</button><button class="btn-add" id="n-all">一鍵排定</button></div>`;
+            box.innerHTML = `<div class="notice-text"><b>${isAdmin ? "目前全院有" : "您目前有"} ${list.length} 堂待排定課程</b>
+                ${isAdmin ? "（教師志願登記中）" : ""} — 正式排定後學生端方能檢視與選課。${clash ? `其中 <b>${clash}</b> 堂存在時間或教室衝突，請先調整。` : ""}</div>
+                <div class="notice-btns"><button class="ed-btn ed-btn-outline ed-btn-sm" id="n-view">只看待排定</button><button class="ed-btn ed-btn-primary ed-btn-sm" id="n-all">一鍵排定</button></div>`;
             $("n-view").onclick = () => setStatusFilter("wish");
             $("n-all").onclick = scheduleAll;
         }
@@ -536,13 +1184,13 @@
             const stat = (n, label, kind) => `<div class="stat ${kind && n ? kind : ""}"><b>${n}</b><span>${label}</span></div>`;
             let html;
             if (isStudent) {
-                html = stat(allCourses.length, "全部課程") + stat(myCourses.length, "我選的課") + stat(myPairs.length, "我的衝堂", "bad");
+                html = stat(allCourses.length, "全院已排定課程") + stat(myCourses.length, "我的課表堂數") + stat(myPairs.length, "我的時間衝堂", "bad");
             } else if (isAdmin) {
                 const sched = allCourses.filter(c => c.status !== "wish").length;
-                html = stat(allCourses.length, "全部課程") + stat(sched, "已排定") + stat(allCourses.length - sched, "待排定", "warn") + stat(conflicts.length, "時間衝突", "bad");
+                html = stat(allCourses.length, "全院總課程數") + stat(sched, "已正式排定") + stat(allCourses.length - sched, "待排定志願", "warn") + stat(conflicts.length, "時間 / 教室衝突", "bad");
             } else {
                 const mine = allCourses.filter(isOwn), sched = mine.filter(c => c.status !== "wish").length;
-                html = stat(mine.length, "我的課程") + stat(sched, "已排定") + stat(mine.length - sched, "待排定", "warn") + stat(myConflicts().length, "時間衝突", "bad");
+                html = stat(mine.length, "我的總課程數") + stat(sched, "已正式排定") + stat(mine.length - sched, "待排定志願", "warn") + stat(myConflicts().length, "我的時間衝突", "bad");
             }
             $("stats").innerHTML = html;
         }
@@ -569,9 +1217,9 @@
             const keys = isStudent
                 ? `<span>${box(sample.solid)}已選</span><span>${box(sample.tint, "border:1px solid " + sample.line)}未選</span>`
                 : `<span>${box(sample.solid)}已排定</span><span>${box(sample.tint, "border:2px dashed " + sample.line)}待排定</span>`;
-            const bad = `<span>${box("#fff", "border:2px solid #c62828")}時間衝突</span>`;
-            const hol = `<span>${box("#f6c9c6", "border:1px solid #e57373")}放假日</span>`;
-            const hint = canEdit ? `<span class="hint">${isAdmin ? "可拖曳任何課程調整時間" : "可拖曳自己的課程調整時間"}</span>` : "";
+            const bad = `<span>${box("#fff", "border:2px solid #993B3B")}時間衝突</span>`;
+            const hol = `<span>${box("#F7ECEC", "border:1px solid #E3C4C4")}放假日</span>`;
+            const hint = canEdit ? `<span class="hint">${isAdmin ? "（可拖曳任何課程調整時間）" : "（可拖曳自己的課程調整時間）"}</span>` : "";
             $("legend").innerHTML = groups + '<span class="sep"></span>' + keys + bad + hol + hint;
         }
 
@@ -584,7 +1232,7 @@
                 });
             });
             holidays.forEach(h => calendar.addEvent({
-                id: "h" + h.id, start: h.date, allDay: true, display: "background", backgroundColor: "#e57373",
+                id: "h" + h.id, start: h.date, allDay: true, display: "background", backgroundColor: "#E3C4C4",
                 extendedProps: { holiday: true, name: h.name },
             }));
         }
@@ -604,7 +1252,7 @@
             el.style.borderWidth = c.status === "wish" ? "2px" : "1px";
             const shadows = [];
             if (!st.strong) shadows.push(`inset 4px 0 0 ${sw.line}`);
-            if (isBad(c)) shadows.push("inset 0 0 0 3px #c62828");
+            if (isBad(c)) shadows.push("inset 0 0 0 3px #993B3B");
             el.style.boxShadow = shadows.join(",");
             el.style.cursor = canMove(c) ? "grab" : "pointer";
             const hol = holMap.get(c.course_date);
@@ -679,7 +1327,8 @@
             if (!c) return;
             calendar.gotoDate(c.course_date);
             if (isStudent) openPick(c);
-            else if (canEdit && (isAdmin || c.teacher_id === myId)) openForm(c); else toast(`${c.course_name}｜${c.course_date} ${c.start_time}–${c.end_time}`);
+            else if (canEdit && (isAdmin || c.teacher_id === myId)) openForm(c);
+            else toast(`${c.course_name}｜${c.course_date} ${c.start_time}–${c.end_time}`);
         }
 
         /* ---------- 套用範圍（每週固定課程） ---------- */
@@ -805,7 +1454,9 @@
         }
         async function delHoliday(id) {
             const h = holidays.find(x => x.id === id);
-            if (!h || !confirm(`確定刪除 ${h.date} ${h.name} 這個放假日嗎？`)) return;
+            if (!h) return;
+            const ok = await EditorialUI.confirm(`確定刪除 ${h.date} ${h.name} 這個放假日嗎？`, "刪除確認");
+            if (!ok) return;
             try { await api(`/holidays/${id}`, { method: "DELETE" }); await afterHolidayChange(); }
             catch (e) { toast(e.message, true); }
         }
@@ -832,7 +1483,7 @@
             $("btn-pick").classList.toggle("hidden", followed);
             $("btn-pick").textContent = picked ? "退選這一堂" : "只加入這一堂";
             $("btn-follow").textContent = followed ? `退選整門課（${same} 堂）` : `選整門課（${same} 堂）`;
-            $("btn-follow").className = followed ? "btn-primary" : "btn-secondary";
+            $("btn-follow").className = followed ? "ed-btn ed-btn-primary ed-btn-sm" : "ed-btn ed-btn-outline ed-btn-sm";
             if (!$("dlg-pick").open) $("dlg-pick").showModal();
         }
         async function pickAction(path, method, okMsg) {
@@ -891,7 +1542,10 @@
             if (!c) return;
             const scope = await askScope(c, "刪除");
             if (!scope) return;
-            if (!laterSiblings(c).length && !confirm("確定要刪除這門課程嗎？")) return;
+            if (!laterSiblings(c).length) {
+                const ok = await EditorialUI.confirm("確定要刪除這門課程嗎？", "刪除確認");
+                if (!ok) return;
+            }
             try {
                 const res = await api(`/courses/${id}${scope === "following" ? "?apply=following" : ""}`, { method: "DELETE" });
                 $("dlg").close(); toast(res.message); await loadAll();
@@ -928,7 +1582,8 @@
         async function scheduleAll() {
             const n = pendingScope().length;
             if (!n) { toast("目前沒有待排定的課程"); return; }
-            if (!confirm(`要把 ${n} 堂待排定的課一次排定嗎？\n有時間衝突的課會自動跳過，並告訴你原因。`)) return;
+            const ok = await EditorialUI.confirm(`要把 ${n} 堂待排定的課一次排定嗎？\n有時間衝突的課會自動跳過，並提示原因。`, "一鍵排定確認");
+            if (!ok) return;
             try {
                 const res = await api("/courses/schedule-batch", { method: "POST" });
                 const skipped = res.skipped || [];
@@ -938,13 +1593,14 @@
             } catch (e) { toast(e.message, true); }
         }
 
-        /* ---------- 日曆 ---------- */
+        /* ---------- 週日曆初始化 ---------- */
         function makeCalendar(view, date) {
             const narrow = window.innerWidth < 720;
             const opt = {
                 initialView: view || (narrow ? "listWeek" : "timeGridWeek"), locale: "zh-tw", height: "auto",
                 slotMinTime: "07:00:00", slotMaxTime: "22:00:00", allDaySlot: false, firstDay: 1, nowIndicator: true,
                 slotDuration: "00:30:00", expandRows: true,
+                slotEventOverlap: false,
                 buttonText: { today: "今天", week: "週", day: "日", month: "月", list: "清單" },
                 headerToolbar: { left: "prev,next today", center: "title", right: "timeGridWeek,timeGridDay,dayGridMonth,listWeek" },
                 views: { dayGridMonth: { eventDisplay: "block", dayMaxEvents: 4 } },

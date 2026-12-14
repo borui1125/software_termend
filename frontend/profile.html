@@ -3,333 +3,168 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>個人資料與帳號設定 - 管院小幫手</title>
+    <title>個人資料與密碼設定 — 國立暨南國際大學管理學院</title>
+    <link rel="stylesheet" href="style.css">
     <style>
-        body {
-            font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-            background: linear-gradient(155deg, #D1D1CD 0%, #ADABA4 100%);
-            min-height: 100vh;
-            margin: 0;
-            padding: 36px 20px;
-            color: #101511;
+        .ed-profile-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 28px;
+            align-items: start;
         }
-        .container {
-            max-width: 680px;
-            margin: 0 auto;
-            background: rgba(255, 255, 255, 0.95);
-            padding: 38px;
-            border-radius: 18px;
-            box-shadow: 0 14px 36px rgba(16, 21, 17, 0.14);
-            border: 1px solid #ADABA4;
+        .ed-profile-card {
+            background: var(--navy-royal);
+            color: var(--ivory-paper);
+            border: 1.5px solid var(--amber-gold);
+            border-radius: var(--radius-md);
+            padding: 30px 24px;
+            text-align: center;
+            box-shadow: var(--shadow-editorial);
         }
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid #D1D1CD;
-            padding-bottom: 18px;
-            margin-bottom: 28px;
-        }
-        .header h2 {
-            margin: 0;
-            color: #1E2528;
-            font-size: 22px;
-            letter-spacing: 0.5px;
-        }
-        .avatar-section {
-            display: flex;
-            align-items: center;
-            gap: 24px;
-            margin-bottom: 28px;
-            padding: 20px 22px;
-            background: rgba(209, 209, 205, 0.35);
-            border-radius: 14px;
-            border: 1px solid #ADABA4;
-        }
-        .avatar-preview {
-            width: 96px;
-            height: 96px;
+        .ed-avatar-circle {
+            width: 84px;
+            height: 84px;
             border-radius: 50%;
-            object-fit: cover;
-            border: 3px solid #AEA488; /* STONE 暖石金外框 */
-            background: #262F34;
-            box-shadow: 0 6px 16px rgba(16, 21, 17, 0.18);
-        }
-        .avatar-actions {
+            background: var(--navy-midnight);
+            border: 2px solid var(--amber-gold);
+            color: var(--amber-gold);
+            font-family: var(--font-serif);
+            font-size: 34px;
+            font-weight: 700;
             display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .avatar-hint {
-            font-size: 13px;
-            color: #484E50; /* COVER OF NIGHT */
-        }
-        #avatarInput {
-            display: none;
-        }
-        .btn-upload {
-            display: inline-flex;
             align-items: center;
-            gap: 6px;
-            width: fit-content;
-            padding: 9px 20px;
-            background: linear-gradient(135deg, #2B3A4C 0%, #262F34 100%);
-            color: #D1D1CD;
-            border: 1px solid #AEA488;
-            border-radius: 999px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(16, 21, 17, 0.18);
-            transition: all 0.25s ease;
+            justify-content: center;
+            margin: 0 auto 14px;
         }
-        .btn-upload:hover {
-            background: linear-gradient(135deg, #485A74 0%, #2B3A4C 100%);
-            color: #ffffff;
-            transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(16, 21, 17, 0.25);
-        }
-        .form-group {
-            margin-bottom: 18px;
-        }
-        label.field-label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 7px;
-            color: #262F34;
-            font-size: 14px;
-        }
-        input[type="text"], input[type="email"], input[type="password"] {
-            width: 100%;
-            padding: 11px 14px;
-            border: 1.5px solid #ADABA4;
-            border-radius: 10px;
-            box-sizing: border-box;
-            font-size: 15px;
-            color: #101511;
-            background-color: #ffffff;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-        input:focus {
-            outline: none;
-            border-color: #485A74; /* CHAMBRAY */
-            box-shadow: 0 0 0 3px rgba(72, 90, 116, 0.18);
-        }
-        .btn {
-            padding: 10px 26px;
-            border-radius: 999px;
-            cursor: pointer;
-            font-size: 14.5px;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            transition: all 0.25s ease;
-        }
-        .btn-primary {
-            background: linear-gradient(135deg, #1E2528 0%, #101511 100%);
-            color: #AEA488; /* STONE 暖石金字體 */
-            border: 1px solid #484E50;
-            box-shadow: 0 4px 12px rgba(16, 21, 17, 0.2);
-        }
-        .btn-primary:hover {
-            background: linear-gradient(135deg, #2B3A4C 0%, #1E2528 100%);
-            color: #ffffff;
-            border-color: #AEA488;
-            transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(16, 21, 17, 0.28);
-        }
-        .btn-secondary {
-            background: transparent;
-            color: #484E50;
-            border: 1.5px solid #787A78;
-            text-decoration: none;
-            padding: 7px 18px;
-            font-size: 13.5px;
-        }
-        .btn-secondary:hover {
-            background: #262F34;
-            color: #D1D1CD;
-            border-color: #262F34;
-        }
-        .divider {
-            margin: 32px 0;
-            border: 0;
-            border-top: 1px solid #D1D1CD;
-        }
-        h3 {
-            color: #1E2528;
-            font-size: 18px;
-            margin-bottom: 18px;
+        @media (max-width: 820px) {
+            .ed-profile-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
 <body>
-
-<div class="container">
-    <div class="header">
-        <h2>個人資料與帳號設定</h2>
-        <a href="index.html" class="btn btn-secondary">← 返回首頁</a>
-    </div>
-
-    <!-- 區塊一：大頭照與個人基本資訊 -->
-    <form id="profileForm">
-        <div class="avatar-section">
-            <img id="avatarPreview" class="avatar-preview" src="https://via.placeholder.com/100/262F34/AEA488?text=User" alt="大頭照預覽">
-            <div class="avatar-actions">
-                <label for="avatarInput" class="btn-upload">選擇新大頭照</label>
-                <input type="file" id="avatarInput" accept="image/*">
-                <span class="avatar-hint">支援 JPG / PNG，系統將自動置中裁切為圓形頭像</span>
-            </div>
+    <header class="ed-masthead">
+        <div class="ed-masthead-left">
+            <span class="ed-masthead-sub">ACCOUNT PROFILE & SECURITY</span>
+            <h1 class="ed-masthead-title">個人資料與密碼設定</h1>
         </div>
-
-        <div class="form-group">
-            <label class="field-label">使用者名稱 / 顯示姓名</label>
-            <input type="text" id="username" required>
+        <div class="ed-masthead-right">
+            <a href="index.html" class="ed-btn ed-btn-gold ed-btn-sm">返回首頁</a>
         </div>
-        <div class="form-group">
-            <label class="field-label">電子信箱 (Email)</label>
-            <input type="email" id="email" required>
+    </header>
+
+    <main class="ed-container">
+        <div class="ed-profile-grid">
+            <aside class="ed-profile-card">
+                <div class="ed-avatar-circle" id="avatar-initial">U</div>
+                <h2 style="font-family: var(--font-serif); margin: 0 0 6px; color: var(--ivory-light);" id="card-username">—</h2>
+                <div style="margin-bottom: 14px;">
+                    <span class="ed-nav-role-badge" id="card-role">—</span>
+                </div>
+                <div style="font-size: 13px; color: rgba(244,239,223,0.82); border-top: 1px solid rgba(213,179,112,0.28); padding-top: 14px; text-align: left; line-height: 1.8;">
+                    <div><strong>帳號狀態：</strong><span id="card-status">已通過審核</span></div>
+                    <div><strong>電子信箱：</strong><span id="card-email">—</span></div>
+                    <div><strong>註冊時間：</strong><span id="card-created">—</span></div>
+                </div>
+            </aside>
+
+            <section class="ed-card ed-card-gold">
+                <span class="ed-section-label">EDIT PROFILE DETAILS</span>
+                <h2 class="ed-heading">更新聯絡資訊與登入密碼</h2>
+
+                <form id="profile-form">
+                    <div class="ed-form-group">
+                        <label class="ed-label">使用者名稱（不可自行更改）</label>
+                        <input type="text" id="prof-username" class="ed-input" disabled style="background: var(--ivory-paper); color: var(--ink-muted);">
+                    </div>
+
+                    <div class="ed-form-group">
+                        <label class="ed-label" for="prof-email">電子信箱（每個信箱僅限綁定一組帳號） *</label>
+                        <input type="email" id="prof-email" class="ed-input" required>
+                    </div>
+
+                    <div class="ed-form-group">
+                        <label class="ed-label" for="prof-phone">聯絡電話</label>
+                        <input type="tel" id="prof-phone" class="ed-input" placeholder="0912-345-678">
+                    </div>
+
+                    <div style="border-top: 1px solid var(--border-hairline); margin: 22px 0 18px; padding-top: 18px;">
+                        <strong style="font-size: 14px; color: var(--navy-royal); display: block; margin-bottom: 12px;">
+                            變更登入密碼（若不修改密碼，以下兩欄請保持空白）
+                        </strong>
+                        <div class="ed-form-group">
+                            <label class="ed-label" for="prof-password">新密碼（至少 6 個字元）</label>
+                            <input type="password" id="prof-password" class="ed-input" minlength="6" placeholder="留空表示維持原密碼">
+                        </div>
+                        <div class="ed-form-group">
+                            <label class="ed-label" for="prof-password-confirm">再次確認新密碼</label>
+                            <input type="password" id="prof-password-confirm" class="ed-input" minlength="6" placeholder="請再次輸入新密碼">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="ed-btn ed-btn-primary" style="padding: 11px 24px;">儲存個人資料變更</button>
+                </form>
+            </section>
         </div>
-        <div class="form-group">
-            <label class="field-label">聯絡電話</label>
-            <input type="text" id="phone" placeholder="0912-345-678">
-        </div>
+    </main>
 
-        <button type="submit" class="btn btn-primary">儲存個人資料</button>
-    </form>
+    <script src="editorial_ui.js"></script>
+    <script>
+        let currentUser = null;
 
-    <hr class="divider">
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentUser = await EditorialUI.requireLogin();
+            if (!currentUser) return;
 
-    <!-- 區塊二：修改密碼 -->
-    <h3>修改登入密碼</h3>
-    <form id="passwordForm">
-        <div class="form-group">
-            <label class="field-label">目前密碼</label>
-            <input type="password" id="oldPassword" required>
-        </div>
-        <div class="form-group">
-            <label class="field-label">新密碼</label>
-            <input type="password" id="newPassword" required>
-        </div>
-        <div class="form-group">
-            <label class="field-label">確認新密碼</label>
-            <input type="password" id="confirmPassword" required>
-        </div>
-        <button type="submit" class="btn btn-primary">更新密碼</button>
-    </form>
-</div>
+            try {
+                const data = await EditorialUI.apiFetch(`/api/users/${currentUser.id}`);
+                const roleLabels = { Admin: '系統管理員', Teacher: '授課教師', User: '學生 / 教職員' };
 
-<script>
-    const API_BASE = 'http://127.0.0.1:5000/api';
-    const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+                document.getElementById('avatar-initial').textContent = (data.username || 'U').charAt(0).toUpperCase();
+                document.getElementById('card-username').textContent = data.username;
+                document.getElementById('card-role').textContent = roleLabels[data.role] || data.role;
+                document.getElementById('card-email').textContent = data.email;
+                document.getElementById('card-created').textContent = data.created_at || '—';
 
-    if (!currentUser) {
-        window.location.href = 'login.html?redirect=profile.html';
-    }
-
-    const uid = currentUser.user_id || currentUser.id;
-    let currentAvatarBase64 = '';
-
-    async function loadProfile() {
-        try {
-            const res = await fetch(`${API_BASE}/users/${uid}/profile`);
-            const data = await res.json();
-            if (res.ok) {
-                document.getElementById('username').value = data.username || '';
-                document.getElementById('email').value = data.email || '';
-                document.getElementById('phone').value = data.phone || '';
-                if (data.avatar_url) {
-                    currentAvatarBase64 = data.avatar_url;
-                    document.getElementById('avatarPreview').src = data.avatar_url;
-                }
+                document.getElementById('prof-username').value = data.username;
+                document.getElementById('prof-email').value = data.email;
+                document.getElementById('prof-phone').value = data.phone || '';
+            } catch (err) {
+                await EditorialUI.alert(err.message, '讀取資料失敗');
             }
-        } catch (err) {
-            console.error('載入個人資料失敗:', err);
-        }
-    }
-
-    document.getElementById('avatarInput').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = function(event) {
-            const img = new Image();
-            img.onload = function() {
-                const canvas = document.createElement('canvas');
-                const size = 250;
-                canvas.width = size;
-                canvas.height = size;
-                const ctx = canvas.getContext('2d');
-
-                const minSide = Math.min(img.width, img.height);
-                const sx = (img.width - minSide) / 2;
-                const sy = (img.height - minSide) / 2;
-                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-
-                currentAvatarBase64 = canvas.toDataURL('image/jpeg', 0.8);
-                document.getElementById('avatarPreview').src = currentAvatarBase64;
-            };
-            img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
-    });
-
-    document.getElementById('profileForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const payload = {
-            username: document.getElementById('username').value,
-            email: document.getElementById('email').value,
-            phone: document.getElementById('phone').value,
-            avatar_url: currentAvatarBase64
-        };
-
-        const res = await fetch(`${API_BASE}/users/${uid}/profile`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
         });
-        const result = await res.json();
 
-        if (res.ok) {
-            currentUser.username = payload.username;
-            currentUser.email = payload.email;
-            currentUser.phone = payload.phone;
-            currentUser.avatar_url = payload.avatar_url;
-            localStorage.setItem('user', JSON.stringify(currentUser));
-            alert(result.message);
-        } else {
-            alert(result.message || '更新失敗');
-        }
-    });
+        document.getElementById('profile-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('prof-email').value.trim();
+            const phone = document.getElementById('prof-phone').value.trim();
+            const password = document.getElementById('prof-password').value;
+            const confirmPw = document.getElementById('prof-password-confirm').value;
 
-    document.getElementById('passwordForm').addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const oldPassword = document.getElementById('oldPassword').value;
-        const newPassword = document.getElementById('newPassword').value;
-        const confirmPassword = document.getElementById('confirmPassword').value;
+            if (password && password !== confirmPw) {
+                await EditorialUI.alert('兩次輸入的新密碼不一致，請重新確認。', '欄位檢查');
+                return;
+            }
 
-        if (newPassword !== confirmPassword) {
-            alert('兩次輸入的新密碼不一致，請重新確認！');
-            return;
-        }
+            try {
+                const res = await EditorialUI.apiFetch(`/api/users/${currentUser.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ email, phone, password })
+                });
 
-        const res = await fetch(`${API_BASE}/users/${uid}/password`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+                currentUser.email = email;
+                currentUser.phone = phone;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                document.getElementById('card-email').textContent = email;
+                document.getElementById('prof-password').value = '';
+                document.getElementById('prof-password-confirm').value = '';
+
+                await EditorialUI.alert(res.message, '更新成功');
+            } catch (err) {
+                await EditorialUI.alert(err.message, '更新失敗');
+            }
         });
-        const result = await res.json();
-
-        if (res.ok) {
-            alert(result.message);
-            document.getElementById('passwordForm').reset();
-        } else {
-            alert(result.message || '密碼修改失敗');
-        }
-    });
-
-    loadProfile();
-</script>
-
+    </script>
 </body>
 </html>

@@ -1,817 +1,767 @@
 import uuid
 from datetime import datetime, timedelta
-
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, request, jsonify
 from db import get_conn
 
 courses_bp = Blueprint("courses", __name__)
 
-# 國定假日（資料來源：行政院人事行政總處辦公日曆表，含補假）。
-# 只在 holidays 資料表是空的時候寫入一次；之後由管理員在畫面上增刪，不會被覆蓋。
-# 各級學校適用的行事曆可能和政府機關不同，所以管理員也可以刪除或新增。
-def _range(start, days, name):
-    d0 = datetime.strptime(start, "%Y-%m-%d")
-    return [((d0 + timedelta(days=i)).strftime("%Y-%m-%d"), name) for i in range(days)]
 
-
-NATIONAL_HOLIDAYS = (
-    [("2026-01-01", "開國紀念日")]
-    + _range("2026-02-16", 5, "農曆春節")
-    + [("2026-02-27", "和平紀念日（補假）"), ("2026-02-28", "和平紀念日"),
-       ("2026-04-03", "兒童節（補假）"), ("2026-04-04", "兒童節"), ("2026-04-05", "清明節"), ("2026-04-06", "清明節（補假）"),
-       ("2026-05-01", "勞動節"), ("2026-06-19", "端午節"), ("2026-09-25", "中秋節"), ("2026-09-28", "教師節"),
-       ("2026-10-09", "國慶日（補假）"), ("2026-10-10", "國慶日"), ("2026-10-25", "光復節"), ("2026-10-26", "光復節（補假）"),
-       ("2026-12-25", "行憲紀念日"),
-       ("2027-01-01", "開國紀念日")]
-    + _range("2027-02-04", 7, "農曆春節")
-    + [("2027-02-28", "和平紀念日"), ("2027-03-01", "和平紀念日（補假）"),
-       ("2027-04-04", "兒童節"), ("2027-04-05", "清明節"), ("2027-04-06", "兒童節（補假）"),
-       ("2027-04-30", "勞動節（補假）"), ("2027-05-01", "勞動節"), ("2027-06-09", "端午節"),
-       ("2027-09-15", "中秋節"), ("2027-09-28", "教師節"),
-       ("2027-10-10", "國慶日"), ("2027-10-11", "國慶日（補假）"), ("2027-10-25", "光復節"),
-       ("2027-12-24", "行憲紀念日（補假）"), ("2027-12-25", "行憲紀念日"), ("2027-12-31", "開國紀念日（補假）")]
-)
-
-COURSE_SELECT = """
-    SELECT c.id, c.course_name, c.teacher_id, u.username,
-           c.room_id, r.room_code, c.course_date, c.start_time, c.end_time, c.status, c.series_id
-    FROM courses c
-    LEFT JOIN users u ON c.teacher_id = u.id
-    LEFT JOIN rooms r ON c.room_id = r.id
-"""
-
-
-# ---------- 共用小工具 ----------
-def row_to_course(row):
+def get_verified_user(cur):
+    """從請求標頭 X-User-Id 取得目前操作者資訊，並確認帳號已通過審核"""
+    user_id = request.headers.get("X-User-Id")
+    if not user_id or not str(user_id).isdigit():
+        return None
+    cur.execute(
+        """
+        SELECT u.id, u.username, u.role_id, r.name, u.status
+        FROM users u
+        LEFT JOIN roles r ON u.role_id = r.id
+        WHERE u.id = %s
+        """,
+        (int(user_id),),
+    )
+    row = cur.fetchone()
+    if not row or row[4] != "approved":
+        return None
     return {
         "id": row[0],
-        "course_name": row[1],
-        "teacher_id": row[2],
-        "teacher_name": row[3],
-        "room_id": row[4],
-        "room_code": row[5],
-        "course_date": str(row[6]),
-        "start_time": str(row[7])[:5],
-        "end_time": str(row[8])[:5],
-        "status": row[9],
-        "series_id": row[10],
+        "username": row[1],
+        "role_id": row[2],
+        "role": row[3] or "User",
+        "status": row[4],
+        "is_admin": row[2] == 1,
+        "is_teacher": row[2] == 2,
     }
 
 
-def current_user(cursor):
-    """由 X-User-Id 標頭向資料庫查出登入者與角色（找不到回傳 None）"""
-    uid = request.headers.get("X-User-Id", "")
-    if not uid.isdigit():
-        return None
-    cursor.execute(
+def format_room_label(room_code, room_name):
+    code = (room_code or "").strip()
+    name = (room_name or "").strip()
+    if not code and not name:
+        return "未指定教室"
+    if not name or code == name:
+        return code
+    if not code:
+        return name
+    return f"{code} {name}"
+
+
+def detect_all_conflicts(cur):
+    """掃描全院所有課程的時間衝突（同教室重疊、同老師衝堂、與已核准空間借用衝突）"""
+    cur.execute(
         """
-        SELECT u.id, u.username, r.name
-        FROM users u LEFT JOIN roles r ON u.role_id = r.id
-        WHERE u.id = %s AND u.status = 'approved'
-        """,
-        (int(uid),),
-    )
-    row = cursor.fetchone()
-    if not row:
-        return None
-    return {"id": row[0], "username": row[1], "role": row[2]}
-
-
-def valid_time(value):
-    try:
-        return datetime.strptime(value[:5], "%H:%M").strftime("%H:%M")
-    except Exception:
-        return None
-
-
-def valid_date(value):
-    try:
-        return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
-    except Exception:
-        return None
-
-
-def find_conflicts(cursor, course_id, teacher_id, room_id, date, start, end):
-    """回傳與這筆課程時間衝突的項目（其他課程、已核准的空間借用）"""
-    result = []
-    cursor.execute(
-        """
-        SELECT c.id, c.course_name, c.room_id, c.teacher_id
+        SELECT c.id, c.course_name, c.teacher_id, u.username,
+               c.room_id, r.room_code, r.name,
+               c.course_date, c.start_time, c.end_time, c.status
         FROM courses c
-        WHERE c.course_date = %s AND c.id <> %s
-          AND c.start_time < %s AND %s < c.end_time
-        """,
-        (date, course_id or 0, end, start),
-    )
-    for cid, name, c_room, c_teacher in cursor.fetchall():
-        if room_id and c_room == room_id:
-            result.append({"type": "room", "message": f"教室與「{name}」撞期"})
-        if teacher_id and c_teacher == teacher_id:
-            result.append({"type": "teacher", "message": f"老師時段與「{name}」撞期"})
-    if room_id:
-        cursor.execute(
-            """
-            SELECT id FROM bookings
-            WHERE room_id = %s AND booking_date = %s AND status = 'approved'
-              AND start_time < %s AND %s < end_time
-            """,
-            (room_id, date, end, start),
-        )
-        if cursor.fetchone():
-            result.append({"type": "booking", "message": "該教室該時段已有核准的借用"})
-    return result
-
-
-def schedule_blockers(cursor, exclude, teacher_id, room_id, date, start, end):
-    """要把課程「排定」時的阻擋條件：只和『已排定』的課、已核准的借用比對（待排定的課彼此不算）"""
-    result = []
-    ids = list(exclude) if isinstance(exclude, (list, tuple, set)) else [exclude]
-    cursor.execute(
-        """
-        SELECT c.course_name, c.room_id, c.teacher_id
-        FROM courses c
-        WHERE c.course_date = %s AND c.id <> ALL(%s) AND c.status = 'scheduled'
-          AND c.start_time < %s AND %s < c.end_time
-        """,
-        (date, ids, end, start),
-    )
-    for name, c_room, c_teacher in cursor.fetchall():
-        if room_id and c_room == room_id:
-            result.append(f"教室與已排定的「{name}」撞期")
-        if teacher_id and c_teacher == teacher_id:
-            result.append(f"老師時段與已排定的「{name}」撞期")
-    if room_id:
-        cursor.execute(
-            """
-            SELECT id FROM bookings
-            WHERE room_id = %s AND booking_date = %s AND status = 'approved'
-              AND start_time < %s AND %s < end_time
-            """,
-            (room_id, date, end, start),
-        )
-        if cursor.fetchone():
-            result.append("該教室該時段已有核准的借用")
-    return result
-
-
-def holiday_hits(cursor, dates):
-    """回傳這些日期中屬於放假日的，格式「2026-12-25 行憲紀念日」"""
-    dates = sorted(set(dates))
-    if not dates:
-        return []
-    cursor.execute(
-        "SELECT hdate, string_agg(name, '、') FROM holidays WHERE hdate = ANY(%s::date[]) GROUP BY hdate ORDER BY hdate",
-        (dates,),
-    )
-    return [f"{d} {n}" for d, n in cursor.fetchall()]
-
-
-_tables_ready = False
-
-
-def ensure_tables(conn, cursor):
-    """學生選課 / 追蹤用的資料表：第一次呼叫時自動建立，不需要改 database_init.sql"""
-    global _tables_ready
-    if _tables_ready:
-        return
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS course_selections (
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (user_id, course_id)
-        );
-        CREATE TABLE IF NOT EXISTS course_follows (
-            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            course_name VARCHAR(100) NOT NULL,
-            teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (user_id, course_name, teacher_id)
-        );
+        JOIN users u ON c.teacher_id = u.id
+        LEFT JOIN rooms r ON c.room_id = r.id
+        ORDER BY c.course_date ASC, c.start_time ASC, c.id ASC
         """
     )
-    # 每週固定課程：同一批新增的課共用 series_id；放假日資料表
-    cursor.execute(
+    rows = cur.fetchall()
+    conflicts = []
+
+    for i in range(len(rows)):
+        for j in range(i + 1, len(rows)):
+            a, b = rows[i], rows[j]
+            if a[7] != b[7]:  # 不同日期
+                continue
+            if not (a[8] < b[9] and b[8] < a[9]):  # 時間未重疊
+                continue
+
+            date_str = a[7].strftime("%Y-%m-%d")
+            time_str = f"{max(a[8], b[8]).strftime('%H:%M')}–{min(a[9], b[9]).strftime('%H:%M')}"
+
+            # 1. 同教室衝突
+            if a[4] is not None and a[4] == b[4]:
+                room_label = format_room_label(a[5], a[6])
+                conflicts.append({
+                    "course_ids": [a[0], b[0]],
+                    "description": f"教室衝堂：{a[1]} vs {b[1]}",
+                    "date": date_str,
+                    "time": time_str,
+                    "reason": f"教室「{room_label}」同時段被「{a[1]}」（{a[3]}）與「{b[1]}」（{b[3]}）重複使用",
+                })
+
+            # 2. 同教師衝堂
+            if a[2] == b[2]:
+                conflicts.append({
+                    "course_ids": [a[0], b[0]],
+                    "description": f"教師衝堂：{a[1]} vs {b[1]}",
+                    "date": date_str,
+                    "time": time_str,
+                    "reason": f"授課教師「{a[3]}」同時段排有「{a[1]}」與「{b[1]}」",
+                })
+
+    # 3. 檢查課程與已核准空間借用（bookings）衝突
+    cur.execute(
         """
-        ALTER TABLE courses ADD COLUMN IF NOT EXISTS series_id VARCHAR(36);
-        CREATE INDEX IF NOT EXISTS idx_courses_series ON courses(series_id);
-        CREATE TABLE IF NOT EXISTS holidays (
-            id SERIAL PRIMARY KEY,
-            hdate DATE NOT NULL,
-            name VARCHAR(100) NOT NULL,
-            kind VARCHAR(10) NOT NULL DEFAULT 'school',
-            UNIQUE (hdate, kind)
-        );
+        SELECT b.id, b.room_id, b.booking_date, b.start_time, b.end_time, b.purpose
+        FROM bookings b
+        WHERE b.status = 'approved'
         """
     )
-    cursor.execute("SELECT COUNT(*) FROM holidays")
-    if cursor.fetchone()[0] == 0:
-        cursor.executemany(
-            "INSERT INTO holidays (hdate, name, kind) VALUES (%s, %s, 'national') ON CONFLICT DO NOTHING",
-            NATIONAL_HOLIDAYS,
-        )
-    conn.commit()
-    _tables_ready = True
+    bookings = cur.fetchall()
+    for c in rows:
+        if c[4] is None:
+            continue
+        for bk in bookings:
+            if c[4] == bk[1] and c[7] == bk[2] and (c[8] < bk[4] and bk[3] < c[9]):
+                room_label = format_room_label(c[5], c[6])
+                date_str = c[7].strftime("%Y-%m-%d")
+                time_str = f"{c[8].strftime('%H:%M')}–{c[9].strftime('%H:%M')}"
+                conflicts.append({
+                    "course_ids": [c[0]],
+                    "description": f"空間借用衝突：{c[1]}",
+                    "date": date_str,
+                    "time": time_str,
+                    "reason": f"教室「{room_label}」此時段已有已核准的場地借用（{bk[5] or '活動借用'}）",
+                })
+
+    return conflicts
 
 
-def db_call(handler):
-    """統一處理連線、錯誤與關閉"""
-    conn = cursor = None
-    try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        ensure_tables(conn, cursor)
-        return handler(conn, cursor)
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": f"伺服器錯誤：{e}"}), 500
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
-
-
-# ---------- API ----------
-@courses_bp.route("/api/courses", methods=["GET"])
-def get_courses():
-    """所有課程（週日曆用）。需登入。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        # 學生只看得到老師已排定的課；待排定的課只有老師與管理員看得到
-        where = " WHERE c.status = 'scheduled'" if user["role"] == "User" else ""
-        cur.execute(COURSE_SELECT + where + " ORDER BY c.course_date, c.start_time")
-        return jsonify({"courses": [row_to_course(r) for r in cur.fetchall()]}), 200
-    return db_call(run)
-
-
-@courses_bp.route("/api/courses/mine", methods=["GET"])
-def get_my_courses():
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        cur.execute(
-            COURSE_SELECT + " WHERE c.teacher_id = %s ORDER BY c.course_date, c.start_time",
-            (user["id"],),
-        )
-        return jsonify({"courses": [row_to_course(r) for r in cur.fetchall()]}), 200
-    return db_call(run)
-
-
+# ==========================================
+# 1. 取得教師清單與資源
+# ==========================================
 @courses_bp.route("/api/teachers", methods=["GET"])
-def get_teachers():
-    """管理員指派課程時使用的老師清單"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user or user["role"] != "Admin":
-            return jsonify({"message": "僅管理員可使用"}), 403
+def list_teachers():
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
         cur.execute(
             """
-            SELECT u.id, u.username FROM users u
-            JOIN roles r ON u.role_id = r.id
-            WHERE r.name = 'Teacher' AND u.status = 'approved'
-            ORDER BY u.username
+            SELECT id, username, email
+            FROM users
+            WHERE role_id IN (1, 2) AND status = 'approved'
+            ORDER BY role_id DESC, username ASC
             """
         )
-        return jsonify({"teachers": [{"id": r[0], "username": r[1]} for r in cur.fetchall()]}), 200
-    return db_call(run)
+        teachers = [{"id": r[0], "username": r[1], "email": r[2]} for r in cur.fetchall()]
+        return jsonify({"teachers": teachers})
+    finally:
+        cur.close()
+        conn.close()
 
 
+@courses_bp.route("/api/courses/resources", methods=["GET"])
+def get_course_resources():
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT id, room_code, name, department, floor, capacity
+            FROM rooms
+            WHERE is_bookable = TRUE
+            ORDER BY floor ASC, room_code ASC
+            """
+        )
+        rooms = [
+            {
+                "id": r[0],
+                "room_code": r[1],
+                "name": r[2],
+                "display_name": format_room_label(r[1], r[2]),
+                "department": r[3] or "管理學院",
+                "floor": r[4] or "",
+                "capacity": r[5] or 0,
+            }
+            for r in cur.fetchall()
+        ]
+        cur.execute(
+            """
+            SELECT id, username, email
+            FROM users
+            WHERE role_id IN (1, 2) AND status = 'approved'
+            ORDER BY role_id DESC, username ASC
+            """
+        )
+        teachers = [{"id": t[0], "username": t[1], "email": t[2]} for t in cur.fetchall()]
+        return jsonify({"rooms": rooms, "teachers": teachers})
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ==========================================
+# 2. 查詢課程列表與時間衝突清單
+# ==========================================
+@courses_bp.route("/api/courses", methods=["GET"])
+def list_courses():
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"message": "請先登入已通過審核的帳號"}), 401
+
+        cur.execute(
+            """
+            SELECT c.id, c.course_name, c.teacher_id, u.username AS teacher_name,
+                   c.room_id, r.room_code, r.name AS room_name,
+                   c.course_date, c.start_time, c.end_time,
+                   c.status, c.series_id
+            FROM courses c
+            JOIN users u ON c.teacher_id = u.id
+            LEFT JOIN rooms r ON c.room_id = r.id
+            ORDER BY c.course_date ASC, c.start_time ASC, c.id ASC
+            """
+        )
+
+        courses = []
+        for row in cur.fetchall():
+            # 學生只看得到已排定（scheduled）的課程
+            if user["role_id"] == 3 and row[10] != "scheduled":
+                continue
+            courses.append({
+                "id": row[0],
+                "course_name": row[1],
+                "teacher_id": row[2],
+                "teacher_name": row[3],
+                "room_id": row[4],
+                "room_code": format_room_label(row[5], row[6]) if row[4] else "",
+                "course_date": row[7].strftime("%Y-%m-%d"),
+                "start_time": row[8].strftime("%H:%M"),
+                "end_time": row[9].strftime("%H:%M"),
+                "status": row[10],
+                "series_id": row[11] or "",
+            })
+
+        return jsonify({"courses": courses})
+    finally:
+        cur.close()
+        conn.close()
+
+
+@courses_bp.route("/api/courses/conflicts", methods=["GET"])
+def get_course_conflicts():
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"message": "請先登入"}), 401
+        conflicts = detect_all_conflicts(cur)
+        return jsonify({"conflicts": conflicts})
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ==========================================
+# 3. 新增單堂課程
+# ==========================================
 @courses_bp.route("/api/courses", methods=["POST"])
 def create_course():
-    """老師登記志願（status=wish）；管理員可指定老師與狀態"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        if user["role"] not in ("Admin", "Teacher"):
-            return jsonify({"message": "僅老師或管理員可新增課程"}), 403
+    data = request.get_json(silent=True) or {}
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or user["role_id"] not in (1, 2):
+            return jsonify({"message": "僅限教師或管理員登記排課"}), 403
 
-        data = request.get_json(silent=True) or {}
-        name = (data.get("course_name") or "").strip()
-        date = valid_date(data.get("course_date") or "")
-        start = valid_time(data.get("start_time") or "")
-        end = valid_time(data.get("end_time") or "")
-        room_id = data.get("room_id") or None
-        if not name or not date or not start or not end:
-            return jsonify({"message": "請填寫課程名稱、日期與起訖時間"}), 400
-        if start >= end:
+        course_name = (data.get("course_name") or "").strip()
+        course_date_str = (data.get("course_date") or "").strip()
+        start_time_str = (data.get("start_time") or "").strip()
+        end_time_str = (data.get("end_time") or "").strip()
+        raw_room_id = data.get("room_id")
+        room_id = int(raw_room_id) if (raw_room_id not in (None, "", 0, "0")) else None
+
+        teacher_id = int(data.get("teacher_id")) if (user["is_admin"] and data.get("teacher_id")) else user["id"]
+        status = data.get("status") if (user["is_admin"] and data.get("status") in ("scheduled", "wish")) else ("scheduled" if user["is_admin"] else "wish")
+
+        if not course_name or not course_date_str or not start_time_str or not end_time_str:
+            return jsonify({"message": "課程名稱、日期、開始與結束時間皆為必填"}), 400
+
+        try:
+            cdate = datetime.strptime(course_date_str, "%Y-%m-%d").date()
+            t_start = datetime.strptime(start_time_str[:5], "%H:%M").time()
+            t_end = datetime.strptime(end_time_str[:5], "%H:%M").time()
+        except ValueError:
+            return jsonify({"message": "日期或時間格式錯誤"}), 400
+
+        if t_end <= t_start:
             return jsonify({"message": "結束時間必須晚於開始時間"}), 400
-
-        if user["role"] == "Admin":
-            teacher_id = data.get("teacher_id") or user["id"]
-            status = data.get("status") if data.get("status") in ("wish", "scheduled") else "scheduled"
-        else:
-            teacher_id = user["id"]
-            status = "wish"
 
         cur.execute(
             """
             INSERT INTO courses (course_name, teacher_id, room_id, course_date, start_time, end_time, status)
-            VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
             """,
-            (name, teacher_id, room_id, date, start, end, status),
+            (course_name, teacher_id, room_id, cdate, start_time_str[:5], end_time_str[:5], status),
         )
         new_id = cur.fetchone()[0]
-        conflicts = find_conflicts(cur, new_id, teacher_id, room_id, date, start, end)
-        holidays = holiday_hits(cur, [date])
         conn.commit()
-        return jsonify({"message": "課程已新增", "id": new_id, "conflicts": conflicts, "holidays": holidays}), 201
-    return db_call(run)
+
+        # 檢查是否與放假日或現有課程衝突（作為提醒回傳）
+        cur.execute("SELECT name FROM holidays WHERE hdate = %s", (cdate,))
+        hols = [r[0] for r in cur.fetchall()]
+        all_conf = detect_all_conflicts(cur)
+        my_conf = [{"message": x["reason"]} for x in all_conf if new_id in x["course_ids"]]
+
+        return jsonify({
+            "message": "課程已新增",
+            "id": new_id,
+            "conflicts": my_conf,
+            "holidays": hols,
+        }), 201
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"新增失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
 
 
+# ==========================================
+# 4. 修改課程（支援 Drag & Drop 拖拉與系列批次更新）
+# ==========================================
 @courses_bp.route("/api/courses/<int:course_id>", methods=["PUT"])
 def update_course(course_id):
-    """修改課程（也供拖拉使用）。老師只能改自己的。
-    apply="following"：同一個每週系列中、這堂之後的課一起套用（日期位移同樣天數，時間／教室／課名一起改）。
-    老師改動「已排定」的課時，不能和其他已排定的課或核准借用衝突，否則整批不修改。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-
-        cur.execute(
-            "SELECT course_name, teacher_id, room_id, course_date, start_time, end_time, status, series_id "
-            "FROM courses WHERE id = %s",
-            (course_id,),
-        )
-        old = cur.fetchone()
-        if not old:
-            return jsonify({"message": "找不到課程"}), 404
-        is_admin = user["role"] == "Admin"
-        if not is_admin and old[1] != user["id"]:
-            return jsonify({"message": "只能調整自己的課程"}), 403
-
-        data = request.get_json(silent=True) or {}
-        old_date, old_start, old_end = str(old[3]), str(old[4])[:5], str(old[5])[:5]
-        name = (data.get("course_name") or old[0]).strip()
-        date = valid_date(data["course_date"]) if "course_date" in data else old_date
-        start = valid_time(data["start_time"]) if "start_time" in data else old_start
-        end = valid_time(data["end_time"]) if "end_time" in data else old_end
-        room_id = (data.get("room_id") or None) if "room_id" in data else old[2]
-        if not name or not date or not start or not end:
-            return jsonify({"message": "資料格式錯誤"}), 400
-        if start >= end:
-            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
-
-        teacher_id, status = old[1], old[6]
-        if is_admin:
-            teacher_id = data.get("teacher_id") or old[1]
-            if data.get("status") in ("wish", "scheduled"):
-                status = data["status"]
+    data = request.get_json(silent=True) or {}
+    apply_scope = data.get("apply", "one")  # "one" 或 "following"
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or user["role_id"] not in (1, 2):
+            return jsonify({"message": "權限不足"}), 403
 
         cur.execute(
             """
-            UPDATE courses SET course_name=%s, teacher_id=%s, room_id=%s,
-                   course_date=%s, start_time=%s, end_time=%s, status=%s
-            WHERE id=%s
+            SELECT id, course_name, teacher_id, room_id, course_date, start_time, end_time, status, series_id
+            FROM courses WHERE id = %s
             """,
-            (name, teacher_id, room_id, date, start, end, status, course_id),
+            (course_id,),
         )
-        # moved: (id, teacher, room, date, start, end, status, 是否有實際變動)
-        moved = [(course_id, teacher_id, room_id, date, start, end, status,
-                  (date, start, end, room_id) != (old_date, old_start, old_end, old[2]))]
+        orig = cur.fetchone()
+        if not orig:
+            return jsonify({"message": "找不到該筆課程"}), 404
 
-        if data.get("apply") == "following" and old[7]:
-            delta = (datetime.strptime(date, "%Y-%m-%d") - datetime.strptime(old_date, "%Y-%m-%d")).days
+        if not user["is_admin"] and orig[2] != user["id"]:
+            return jsonify({"message": "教師只能修改自己的課程"}), 403
+
+        new_name = (data.get("course_name") or orig[1]).strip()
+        new_date_str = data.get("course_date") or orig[4].strftime("%Y-%m-%d")
+        new_start = (data.get("start_time") or orig[5].strftime("%H:%M"))[:5]
+        new_end = (data.get("end_time") or orig[6].strftime("%H:%M"))[:5]
+        raw_room = data.get("room_id") if "room_id" in data else orig[3]
+        new_room = int(raw_room) if (raw_room not in (None, "", 0, "0")) else None
+        new_teacher = int(data.get("teacher_id")) if (user["is_admin"] and data.get("teacher_id")) else orig[2]
+        new_status = data.get("status") if (user["is_admin"] and data.get("status") in ("scheduled", "wish")) else orig[7]
+
+        new_date = datetime.strptime(new_date_str, "%Y-%m-%d").date()
+        t_start = datetime.strptime(new_start, "%H:%M").time()
+        t_end = datetime.strptime(new_end, "%H:%M").time()
+        if t_end <= t_start:
+            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
+
+        date_delta = new_date - orig[4]
+
+        if apply_scope == "following" and orig[8]:
             cur.execute(
                 """
-                SELECT id, course_date, start_time, end_time, room_id, status FROM courses
-                WHERE series_id = %s AND id <> %s AND teacher_id = %s
-                  AND (course_date > %s OR (course_date = %s AND start_time > %s))
-                ORDER BY course_date, start_time
+                SELECT id, course_date FROM courses
+                WHERE series_id = %s AND (course_date > %s OR (course_date = %s AND start_time >= %s))
+                ORDER BY course_date ASC
                 """,
-                (old[7], course_id, old[1], old[3], old[3], old[4]),
+                (orig[8], orig[4], orig[4], orig[5]),
             )
-            for cid, cdate, cs, ce, croom, cstatus in cur.fetchall():
-                nd = (cdate + timedelta(days=delta)).strftime("%Y-%m-%d")
-                nroom = room_id if "room_id" in data else croom
-                cur.execute(
-                    "UPDATE courses SET course_name=%s, teacher_id=%s, room_id=%s, course_date=%s, "
-                    "start_time=%s, end_time=%s WHERE id=%s",
-                    (name, teacher_id, nroom, nd, start, end, cid),
-                )
-                moved.append((cid, teacher_id, nroom, nd, start, end, cstatus,
-                              (nd, start, end, nroom) != (str(cdate), str(cs)[:5], str(ce)[:5], croom)))
-
-        if not is_admin:
-            group = [m[0] for m in moved]
-            problems = []
-            for cid, tid, rid, d, s_, e_, st, changed in moved:
-                if st == "scheduled" and changed:
-                    bl = schedule_blockers(cur, group, tid, rid, d, s_, e_)
-                    if bl:
-                        problems.append(f"{d}：{bl[0]}")
-            if problems:
-                conn.rollback()
-                more = "…" if len(problems) > 3 else ""
-                return jsonify({"message": "無法調整，已排定的課會衝突 → " + "；".join(problems[:3]) + more}), 409
-
-        # 課名或老師改了，而舊名稱已經沒有任何場次：把「選整門課」的學生一起帶過去
-        if (old[0], old[1]) != (name, teacher_id):
-            cur.execute("SELECT 1 FROM courses WHERE course_name = %s AND teacher_id = %s LIMIT 1", (old[0], old[1]))
-            if not cur.fetchone():
-                cur.execute(
-                    """
-                    UPDATE course_follows f SET course_name = %s, teacher_id = %s
-                    WHERE f.course_name = %s AND f.teacher_id = %s
-                      AND NOT EXISTS (SELECT 1 FROM course_follows g
-                                      WHERE g.user_id = f.user_id AND g.course_name = %s AND g.teacher_id = %s)
-                    """,
-                    (name, teacher_id, old[0], old[1], name, teacher_id),
-                )
-
-        conflicts = find_conflicts(cur, course_id, teacher_id, room_id, date, start, end)
-        holidays = holiday_hits(cur, [m[3] for m in moved if m[7]])
-        conn.commit()
-        return jsonify({"message": "課程已更新", "conflicts": conflicts, "holidays": holidays, "updated": len(moved)}), 200
-    return db_call(run)
-
-
-@courses_bp.route("/api/courses/recurring", methods=["POST"])
-def create_recurring():
-    """一鍵新增每週固定的課：指定星期幾、時間、起訖日期，自動略過放假日。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        if user["role"] not in ("Admin", "Teacher"):
-            return jsonify({"message": "僅老師或管理員可新增課程"}), 403
-
-        data = request.get_json(silent=True) or {}
-        name = (data.get("course_name") or "").strip()
-        start = valid_time(data.get("start_time") or "")
-        end = valid_time(data.get("end_time") or "")
-        d_from = valid_date(data.get("from_date") or "")
-        d_to = valid_date(data.get("to_date") or "")
-        room_id = data.get("room_id") or None
-        days = {int(x) for x in (data.get("weekdays") or []) if str(x).isdigit() and 1 <= int(x) <= 7}
-        if not name or not start or not end or not d_from or not d_to or not days:
-            return jsonify({"message": "請填寫課程名稱、星期、時間與起訖日期"}), 400
-        if start >= end:
-            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
-        t0, t1 = datetime.strptime(d_from, "%Y-%m-%d"), datetime.strptime(d_to, "%Y-%m-%d")
-        if t1 < t0:
-            return jsonify({"message": "結束日期不能早於開始日期"}), 400
-        if (t1 - t0).days > 250:
-            return jsonify({"message": "範圍太長，一次最多約 35 週"}), 400
-
-        if user["role"] == "Admin":
-            teacher_id = data.get("teacher_id") or user["id"]
-            status = data.get("status") if data.get("status") in ("wish", "scheduled") else "scheduled"
+            targets = cur.fetchall()
         else:
-            teacher_id, status = user["id"], "wish"
+            targets = [(orig[0], orig[4])]
 
-        cur.execute("SELECT hdate, string_agg(name, '、') FROM holidays WHERE hdate BETWEEN %s AND %s GROUP BY hdate",
-                    (d_from, d_to))
-        hol = {str(r[0]): r[1] for r in cur.fetchall()}
+        updated_ids = []
+        hol_names = []
+        for tid, old_d in targets:
+            target_d = new_date if tid == orig[0] else (old_d + date_delta)
+            cur.execute(
+                """
+                UPDATE courses
+                SET course_name = %s, teacher_id = %s, room_id = %s,
+                    course_date = %s, start_time = %s, end_time = %s, status = %s
+                WHERE id = %s
+                """,
+                (new_name, new_teacher, new_room, target_d, new_start, new_end, new_status, tid),
+            )
+            updated_ids.append(tid)
+            cur.execute("SELECT name FROM holidays WHERE hdate = %s", (target_d,))
+            for h in cur.fetchall():
+                hol_names.append(f"{target_d.strftime('%m-%d')} {h[0]}")
 
-        series_id, created, skipped, clash = uuid.uuid4().hex, [], [], 0
-        day = t0
-        while day <= t1:
-            ds = day.strftime("%Y-%m-%d")
-            if day.isoweekday() in days:
-                if ds in hol:
-                    skipped.append({"date": ds, "name": hol[ds]})
+        conn.commit()
+
+        all_conf = detect_all_conflicts(cur)
+        my_conf = [{"message": x["reason"]} for x in all_conf if any(uid in x["course_ids"] for uid in updated_ids)]
+
+        return jsonify({
+            "message": "課程已更新",
+            "updated": len(updated_ids),
+            "conflicts": my_conf,
+            "holidays": hol_names,
+        })
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"更新失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ==========================================
+# 5. 一鍵新增每週固定課程（自動略過放假日）
+# ==========================================
+@courses_bp.route("/api/courses/recurring", methods=["POST"])
+def create_recurring_courses():
+    data = request.get_json(silent=True) or {}
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or user["role_id"] not in (1, 2):
+            return jsonify({"message": "僅限教師或管理員新增課程"}), 403
+
+        course_name = (data.get("course_name") or "").strip()
+        weekdays = data.get("weekdays") or []  # 1=週一 ... 7=週日
+        start_time_str = (data.get("start_time") or "").strip()[:5]
+        end_time_str = (data.get("end_time") or "").strip()[:5]
+        from_str = (data.get("from_date") or "").strip()
+        to_str = (data.get("to_date") or "").strip()
+        raw_room = data.get("room_id")
+        room_id = int(raw_room) if (raw_room not in (None, "", 0, "0")) else None
+        teacher_id = int(data.get("teacher_id")) if (user["is_admin"] and data.get("teacher_id")) else user["id"]
+        status = data.get("status") if (user["is_admin"] and data.get("status") in ("scheduled", "wish")) else ("scheduled" if user["is_admin"] else "wish")
+
+        if not course_name or not weekdays or not from_str or not to_str or not start_time_str or not end_time_str:
+            return jsonify({"message": "請完整填寫課程名稱、上課星期、起訖日期與時間"}), 400
+
+        d_from = datetime.strptime(from_str, "%Y-%m-%d").date()
+        d_to = datetime.strptime(to_str, "%Y-%m-%d").date()
+        if d_to < d_from:
+            return jsonify({"message": "結束日期不可早於開始日期"}), 400
+
+        cur.execute("SELECT hdate FROM holidays")
+        holiday_dates = {r[0] for r in cur.fetchall()}
+
+        series_id = str(uuid.uuid4())
+        created_ids = []
+        skipped = []
+        cur_d = d_from
+        while cur_d <= d_to and len(created_ids) < 200:
+            iso_wd = cur_d.isoweekday()
+            if iso_wd in weekdays:
+                if cur_d in holiday_dates:
+                    skipped.append(cur_d.strftime("%Y-%m-%d"))
                 else:
                     cur.execute(
                         """
                         INSERT INTO courses (course_name, teacher_id, room_id, course_date, start_time, end_time, status, series_id)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id
                         """,
-                        (name, teacher_id, room_id, ds, start, end, status, series_id),
+                        (course_name, teacher_id, room_id, cur_d, start_time_str, end_time_str, status, series_id),
                     )
-                    cid = cur.fetchone()[0]
-                    created.append(cid)
-                    if find_conflicts(cur, cid, teacher_id, room_id, ds, start, end):
-                        clash += 1
-            day += timedelta(days=1)
+                    created_ids.append(cur.fetchone()[0])
+            cur_d += timedelta(days=1)
 
-        if not created:
+        if not created_ids:
             conn.rollback()
-            return jsonify({"message": "這段期間內沒有可新增的日期（可能全部是放假日）"}), 400
+            return jsonify({"message": "所選範圍內無可建立之上課日（可能皆為放假日）"}), 400
+
         conn.commit()
-        return jsonify({"message": "已新增", "created": len(created), "skipped": skipped,
-                        "conflict_count": clash, "series_id": series_id}), 201
-    return db_call(run)
+        all_conf = detect_all_conflicts(cur)
+        conflict_count = sum(1 for cid in created_ids if any(cid in x["course_ids"] for x in all_conf))
+
+        return jsonify({
+            "created": len(created_ids),
+            "skipped": skipped,
+            "conflict_count": conflict_count,
+        }), 201
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"批次建立失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
 
 
-# ---------- 放假日 ----------
-@courses_bp.route("/api/holidays", methods=["GET"])
-def list_holidays():
-    def run(conn, cur):
-        if not current_user(cur):
-            return jsonify({"message": "請先登入"}), 401
-        cur.execute("SELECT id, hdate, name, kind FROM holidays ORDER BY hdate, id")
-        return jsonify({"holidays": [
-            {"id": r[0], "date": str(r[1]), "name": r[2], "kind": r[3]} for r in cur.fetchall()
-        ]}), 200
-    return db_call(run)
+# ==========================================
+# 6. 刪除課程（支援單堂或之後所有系列課程）
+# ==========================================
+@courses_bp.route("/api/courses/<int:course_id>", methods=["DELETE"])
+def delete_course(course_id):
+    apply_scope = request.args.get("apply", "one")
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or user["role_id"] not in (1, 2):
+            return jsonify({"message": "權限不足"}), 403
 
+        cur.execute("SELECT teacher_id, course_date, start_time, series_id FROM courses WHERE id = %s", (course_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"message": "找不到該筆課程"}), 404
 
-@courses_bp.route("/api/holidays", methods=["POST"])
-def add_holiday():
-    """管理員新增學校自訂的放假日（可一次新增一段日期）"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user or user["role"] != "Admin":
-            return jsonify({"message": "僅管理員可新增放假日"}), 403
-        data = request.get_json(silent=True) or {}
-        name = (data.get("name") or "").strip()
-        d_from = valid_date(data.get("start_date") or "")
-        d_to = valid_date(data.get("end_date") or "") if data.get("end_date") else d_from
-        if not name or not d_from or not d_to:
-            return jsonify({"message": "請填寫放假名稱與日期"}), 400
-        t0, t1 = datetime.strptime(d_from, "%Y-%m-%d"), datetime.strptime(d_to, "%Y-%m-%d")
-        if t1 < t0 or (t1 - t0).days > 120:
-            return jsonify({"message": "日期範圍不正確（最長 120 天）"}), 400
-        n, day = 0, t0
-        while day <= t1:
+        if not user["is_admin"] and row[0] != user["id"]:
+            return jsonify({"message": "教師只能刪除自己的課程"}), 403
+
+        if apply_scope == "following" and row[3]:
             cur.execute(
-                "INSERT INTO holidays (hdate, name, kind) VALUES (%s, %s, 'school') "
-                "ON CONFLICT (hdate, kind) DO UPDATE SET name = EXCLUDED.name",
-                (day.strftime("%Y-%m-%d"), name),
+                """
+                DELETE FROM courses
+                WHERE series_id = %s AND (course_date > %s OR (course_date = %s AND start_time >= %s))
+                """,
+                (row[3], row[1], row[1], row[2]),
             )
-            n += 1
-            day += timedelta(days=1)
-        conn.commit()
-        return jsonify({"message": f"已新增 {n} 天放假日", "count": n}), 201
-    return db_call(run)
+            deleted_cnt = cur.rowcount
+            conn.commit()
+            return jsonify({"message": f"已刪除這堂與之後共 {deleted_cnt} 堂課程"})
+        else:
+            cur.execute("DELETE FROM courses WHERE id = %s", (course_id,))
+            conn.commit()
+            return jsonify({"message": "課程已刪除"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"刪除失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
 
 
-@courses_bp.route("/api/holidays/<int:holiday_id>", methods=["DELETE"])
-def delete_holiday(holiday_id):
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user or user["role"] != "Admin":
-            return jsonify({"message": "僅管理員可刪除放假日"}), 403
-        cur.execute("DELETE FROM holidays WHERE id = %s", (holiday_id,))
-        conn.commit()
-        return jsonify({"message": "已刪除"}), 200
-    return db_call(run)
-
-
+# ==========================================
+# 7. 排定 / 取消排定（單堂與一鍵排定）
+# ==========================================
 @courses_bp.route("/api/courses/<int:course_id>/schedule", methods=["POST", "DELETE"])
-def schedule_course(course_id):
-    """排定（POST）或取消排定（DELETE）。老師只能處理自己的課；排定前會檢查衝突。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        if user["role"] not in ("Admin", "Teacher"):
-            return jsonify({"message": "僅老師或管理員可排定課程"}), 403
-        cur.execute(
-            "SELECT teacher_id, room_id, course_date, start_time, end_time FROM courses WHERE id = %s",
-            (course_id,),
-        )
+def toggle_schedule_course(course_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or user["role_id"] not in (1, 2):
+            return jsonify({"message": "權限不足"}), 403
+
+        cur.execute("SELECT teacher_id FROM courses WHERE id = %s", (course_id,))
         row = cur.fetchone()
         if not row:
             return jsonify({"message": "找不到課程"}), 404
-        if user["role"] != "Admin" and row[0] != user["id"]:
-            return jsonify({"message": "只能排定自己的課程"}), 403
+        if not user["is_admin"] and row[0] != user["id"]:
+            return jsonify({"message": "教師只能調整自己的課程狀態"}), 403
 
-        if request.method == "DELETE":
-            cur.execute("UPDATE courses SET status = 'wish' WHERE id = %s", (course_id,))
-            conn.commit()
-            return jsonify({"message": "已取消排定"}), 200
+        new_status = "scheduled" if request.method == "POST" else "wish"
+        if new_status == "scheduled":
+            all_conf = detect_all_conflicts(cur)
+            clash = next((x for x in all_conf if course_id in x["course_ids"]), None)
+            if clash:
+                return jsonify({"message": f"無法排定：{clash['reason']}"}), 409
 
-        blockers = schedule_blockers(cur, course_id, row[0], row[1], str(row[2]), str(row[3])[:5], str(row[4])[:5])
-        if blockers:
-            return jsonify({"message": "無法排定：" + "；".join(blockers), "conflicts": blockers}), 409
-        cur.execute("UPDATE courses SET status = 'scheduled' WHERE id = %s", (course_id,))
+        cur.execute("UPDATE courses SET status = %s WHERE id = %s", (new_status, course_id))
         conn.commit()
-        return jsonify({"message": "已排定"}), 200
-    return db_call(run)
+        return jsonify({"message": "狀態已更新"})
+    finally:
+        cur.close()
+        conn.close()
 
 
 @courses_bp.route("/api/courses/schedule-batch", methods=["POST"])
 def schedule_batch():
-    """一鍵排定：老師處理自己所有待排定的課，管理員處理全部。有衝突的跳過並回報原因。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        if user["role"] not in ("Admin", "Teacher"):
-            return jsonify({"message": "僅老師或管理員可排定課程"}), 403
-        sql = COURSE_SELECT + " WHERE c.status = 'wish'"
-        params = ()
-        if user["role"] != "Admin":
-            sql += " AND c.teacher_id = %s"
-            params = (user["id"],)
-        cur.execute(sql + " ORDER BY c.course_date, c.start_time", params)
-        pending = [row_to_course(r) for r in cur.fetchall()]
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or user["role_id"] not in (1, 2):
+            return jsonify({"message": "權限不足"}), 403
 
-        scheduled, skipped = [], []
-        for c in pending:  # 依時間先後處理；先排定的會成為後面課程的檢查對象
-            blockers = schedule_blockers(
-                cur, c["id"], c["teacher_id"], c["room_id"], c["course_date"], c["start_time"], c["end_time"]
-            )
-            if blockers:
-                skipped.append({"id": c["id"], "course_name": c["course_name"], "reason": blockers[0]})
-            else:
-                cur.execute("UPDATE courses SET status = 'scheduled' WHERE id = %s", (c["id"],))
-                scheduled.append(c["id"])
-        conn.commit()
-        return jsonify({"scheduled": scheduled, "skipped": skipped}), 200
-    return db_call(run)
-
-
-@courses_bp.route("/api/courses/<int:course_id>", methods=["DELETE"])
-def delete_course(course_id):
-    """刪除課程。?apply=following：同一個每週系列中，這堂與之後的課一起刪除。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-        cur.execute("SELECT teacher_id, series_id, course_date, start_time FROM courses WHERE id = %s", (course_id,))
-        row = cur.fetchone()
-        if not row:
-            return jsonify({"message": "找不到課程"}), 404
-        if user["role"] != "Admin" and row[0] != user["id"]:
-            return jsonify({"message": "只能刪除自己的課程"}), 403
-        if request.args.get("apply") == "following" and row[1]:
-            cur.execute(
-                "DELETE FROM courses WHERE series_id = %s AND teacher_id = %s "
-                "AND (course_date > %s OR (course_date = %s AND start_time >= %s))",
-                (row[1], row[0], row[2], row[2], row[3]),
-            )
+        if user["is_admin"]:
+            cur.execute("SELECT id, course_name FROM courses WHERE status = 'wish'")
         else:
-            cur.execute("DELETE FROM courses WHERE id = %s", (course_id,))
-        n = cur.rowcount
+            cur.execute("SELECT id, course_name FROM courses WHERE status = 'wish' AND teacher_id = %s", (user["id"],))
+        wishes = cur.fetchall()
+
+        all_conf = detect_all_conflicts(cur)
+        scheduled = []
+        skipped = []
+
+        for cid, cname in wishes:
+            clash = next((x for x in all_conf if cid in x["course_ids"]), None)
+            if clash:
+                skipped.append({"id": cid, "course_name": cname, "reason": clash["reason"]})
+            else:
+                cur.execute("UPDATE courses SET status = 'scheduled' WHERE id = %s", (cid,))
+                scheduled.append(cid)
+
         conn.commit()
-        return jsonify({"message": f"已刪除 {n} 堂課程", "deleted": n}), 200
-    return db_call(run)
+        return jsonify({"scheduled": scheduled, "skipped": skipped})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"批次排定失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
 
 
-@courses_bp.route("/api/courses/conflicts", methods=["GET"])
-def list_conflicts():
-    """列出時間衝突的課程（同教室、同老師、與已核准借用）。所有登入者皆可查詢，供日曆標紅色用。"""
-    def run(conn, cur):
-        user = current_user(cur)
-        if not user:
-            return jsonify({"message": "請先登入"}), 401
-
-        items = []
-        # 課程 vs 課程
-        cur.execute(
-            """
-            SELECT a.id, a.course_name, b.id, b.course_name, a.course_date,
-                   a.start_time, a.end_time, b.start_time, b.end_time,
-                   (a.room_id IS NOT NULL AND a.room_id = b.room_id) AS same_room,
-                   (a.teacher_id = b.teacher_id) AS same_teacher, r.room_code
-            FROM courses a
-            JOIN courses b ON a.id < b.id AND a.course_date = b.course_date
-                 AND a.start_time < b.end_time AND b.start_time < a.end_time
-            LEFT JOIN rooms r ON a.room_id = r.id
-            WHERE (a.room_id IS NOT NULL AND a.room_id = b.room_id)
-               OR a.teacher_id = b.teacher_id
-            ORDER BY a.course_date, a.start_time
-            """
-        )
-        for r in cur.fetchall():
-            reason = []
-            if r[9]:
-                reason.append(f"同教室 {r[11]}")
-            if r[10]:
-                reason.append("同一位老師")
-            items.append({
-                "kind": "course",
-                "course_ids": [r[0], r[2]],
-                "description": f"「{r[1]}」與「{r[3]}」",
-                "date": str(r[4]),
-                "time": f"{str(r[5])[:5]}–{str(r[6])[:5]} / {str(r[7])[:5]}–{str(r[8])[:5]}",
-                "reason": "、".join(reason),
-            })
-        # 課程 vs 已核准借用
-        cur.execute(
-            """
-            SELECT c.id, c.course_name, c.course_date, c.start_time, c.end_time, r.room_code
-            FROM courses c
-            JOIN bookings b ON b.room_id = c.room_id AND b.booking_date = c.course_date
-                 AND b.status = 'approved'
-                 AND b.start_time < c.end_time AND c.start_time < b.end_time
-            JOIN rooms r ON c.room_id = r.id
-            ORDER BY c.course_date, c.start_time
-            """
-        )
-        for r in cur.fetchall():
-            items.append({
-                "kind": "booking",
-                "course_ids": [r[0]],
-                "description": f"「{r[1]}」與空間借用",
-                "date": str(r[2]),
-                "time": f"{str(r[3])[:5]}–{str(r[4])[:5]}",
-                "reason": f"{r[5]} 已有核准的借用",
-            })
-        return jsonify({"conflicts": items}), 200
-    return db_call(run)
-
-
-# ---------- 學生選課 / 追蹤 ----------
-def student_course(cur, course_id):
-    """驗證登入者是學生且課程存在。回傳 (user, (課名, 老師id), 錯誤回應)"""
-    user = current_user(cur)
-    if not user:
-        return None, None, (jsonify({"message": "請先登入"}), 401)
-    if user["role"] != "User":
-        return None, None, (jsonify({"message": "僅學生可選課"}), 403)
-    cur.execute("SELECT course_name, teacher_id, status FROM courses WHERE id = %s", (course_id,))
-    row = cur.fetchone()
-    if not row:
-        return None, None, (jsonify({"message": "找不到課程"}), 404)
-    if row[2] != "scheduled":
-        return None, None, (jsonify({"message": "這門課老師還沒排定，暫時不能選"}), 400)
-    return user, row, None
-
-
+# ==========================================
+# 8. 學生選課 / 追蹤整門課
+# ==========================================
 @courses_bp.route("/api/selections", methods=["GET"])
 def get_selections():
-    """我選的單堂課，以及我追蹤的整門課"""
-    def run(conn, cur):
-        user = current_user(cur)
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
         if not user:
             return jsonify({"message": "請先登入"}), 401
         cur.execute("SELECT course_id FROM course_selections WHERE user_id = %s", (user["id"],))
         selected = [r[0] for r in cur.fetchall()]
         cur.execute("SELECT course_name, teacher_id FROM course_follows WHERE user_id = %s", (user["id"],))
         follows = [{"course_name": r[0], "teacher_id": r[1]} for r in cur.fetchall()]
-        return jsonify({"selected": selected, "follows": follows}), 200
-    return db_call(run)
+        return jsonify({"selected": selected, "follows": follows})
+    finally:
+        cur.close()
+        conn.close()
 
 
-@courses_bp.route("/api/courses/<int:course_id>/select", methods=["POST"])
-def select_course(course_id):
-    def run(conn, cur):
-        user, _, err = student_course(cur, course_id)
-        if err:
-            return err
-        cur.execute(
-            "INSERT INTO course_selections (user_id, course_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-            (user["id"], course_id),
-        )
+@courses_bp.route("/api/courses/<int:course_id>/select", methods=["POST", "DELETE"])
+def select_single_course(course_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"message": "請先登入"}), 401
+        if request.method == "POST":
+            cur.execute(
+                "INSERT INTO course_selections (user_id, course_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (user["id"], course_id),
+            )
+        else:
+            cur.execute("DELETE FROM course_selections WHERE user_id = %s AND course_id = %s", (user["id"], course_id))
         conn.commit()
-        return jsonify({"message": "已加入我的課表"}), 200
-    return db_call(run)
+        return jsonify({"message": "已更新選課"})
+    finally:
+        cur.close()
+        conn.close()
 
 
-@courses_bp.route("/api/courses/<int:course_id>/select", methods=["DELETE"])
-def unselect_course(course_id):
-    def run(conn, cur):
-        user, _, err = student_course(cur, course_id)
-        if err:
-            return err
-        cur.execute(
-            "DELETE FROM course_selections WHERE user_id = %s AND course_id = %s",
-            (user["id"], course_id),
-        )
+@courses_bp.route("/api/courses/<int:course_id>/follow", methods=["POST", "DELETE"])
+def follow_whole_course(course_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"message": "請先登入"}), 401
+        cur.execute("SELECT course_name, teacher_id FROM courses WHERE id = %s", (course_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"message": "找不到課程"}), 404
+        if request.method == "POST":
+            cur.execute(
+                "INSERT INTO course_follows (user_id, course_name, teacher_id) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                (user["id"], row[0], row[1]),
+            )
+        else:
+            cur.execute(
+                "DELETE FROM course_follows WHERE user_id = %s AND course_name = %s AND teacher_id = %s",
+                (user["id"], row[0], row[1]),
+            )
         conn.commit()
-        return jsonify({"message": "已退選"}), 200
-    return db_call(run)
+        return jsonify({"message": "已更新整門課追蹤狀態"})
+    finally:
+        cur.close()
+        conn.close()
 
 
-@courses_bp.route("/api/courses/<int:course_id>/follow", methods=["POST"])
-def follow_course(course_id):
-    """追蹤整門課：同課名、同老師的所有場次（含日後新增）都會進我的課表"""
-    def run(conn, cur):
-        user, row, err = student_course(cur, course_id)
-        if err:
-            return err
-        cur.execute(
-            "INSERT INTO course_follows (user_id, course_name, teacher_id) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
-            (user["id"], row[0], row[1]),
-        )
-        # 選整門課之後，先前單堂加入的紀錄就多餘了，一併清掉，退選時才會整門退乾淨
-        cur.execute(
-            "DELETE FROM course_selections WHERE user_id = %s AND course_id IN "
-            "(SELECT id FROM courses WHERE course_name = %s AND teacher_id = %s)",
-            (user["id"], row[0], row[1]),
-        )
+# ==========================================
+# 9. 放假日查詢與管理員維護
+# ==========================================
+@courses_bp.route("/api/holidays", methods=["GET"])
+def list_holidays():
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id, hdate, name, kind FROM holidays ORDER BY hdate ASC")
+        return jsonify({
+            "holidays": [
+                {
+                    "id": r[0],
+                    "date": r[1].strftime("%Y-%m-%d"),
+                    "name": r[2],
+                    "kind": r[3],
+                }
+                for r in cur.fetchall()
+            ]
+        })
+    finally:
+        cur.close()
+        conn.close()
+
+
+@courses_bp.route("/api/holidays", methods=["POST"])
+def add_holiday():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    start_str = (data.get("start_date") or data.get("hdate") or "").strip()
+    end_str = (data.get("end_date") or start_str).strip()
+
+    if not start_str or not name:
+        return jsonify({"message": "請填寫放假名稱與開始日期"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or not user["is_admin"]:
+            return jsonify({"message": "僅限管理員新增放假日"}), 403
+
+        d_start = datetime.strptime(start_str, "%Y-%m-%d").date()
+        d_end = datetime.strptime(end_str, "%Y-%m-%d").date()
+        if d_end < d_start:
+            return jsonify({"message": "結束日期不可早於開始日期"}), 400
+
+        cur_d = d_start
+        cnt = 0
+        while cur_d <= d_end and cnt < 60:
+            cur.execute(
+                """
+                INSERT INTO holidays (hdate, name, kind)
+                VALUES (%s, %s, 'school')
+                ON CONFLICT (hdate, kind) DO UPDATE SET name = EXCLUDED.name
+                """,
+                (cur_d, name),
+            )
+            cur_d += timedelta(days=1)
+            cnt += 1
+
         conn.commit()
-        return jsonify({"message": "已選整門課"}), 200
-    return db_call(run)
+        return jsonify({"message": f"已新增 {cnt} 天放假日：{name}"}), 201
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"新增失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
 
 
-@courses_bp.route("/api/courses/<int:course_id>/follow", methods=["DELETE"])
-def unfollow_course(course_id):
-    def run(conn, cur):
-        user, row, err = student_course(cur, course_id)
-        if err:
-            return err
-        cur.execute(
-            "DELETE FROM course_follows WHERE user_id = %s AND course_name = %s AND teacher_id = %s",
-            (user["id"], row[0], row[1]),
-        )
-        # 整門課退選：連同單堂加入的紀錄一起清掉
-        cur.execute(
-            "DELETE FROM course_selections WHERE user_id = %s AND course_id IN "
-            "(SELECT id FROM courses WHERE course_name = %s AND teacher_id = %s)",
-            (user["id"], row[0], row[1]),
-        )
+@courses_bp.route("/api/holidays/<int:holiday_id>", methods=["DELETE"])
+def delete_holiday(holiday_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or not user["is_admin"]:
+            return jsonify({"message": "僅限管理員刪除放假日"}), 403
+
+        cur.execute("DELETE FROM holidays WHERE id = %s", (holiday_id,))
         conn.commit()
-        return jsonify({"message": "已退選整門課"}), 200
-    return db_call(run)
+        return jsonify({"message": "已刪除該筆放假日"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"message": f"刪除失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()

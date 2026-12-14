@@ -1,353 +1,289 @@
-from datetime import datetime
-from flask import Blueprint, jsonify, request
+from datetime import datetime, timedelta
+from flask import Blueprint, request, jsonify
 from db import get_conn
 
 bookings_bp = Blueprint("bookings", __name__)
 
-VIRTUAL_ITEM_ROOM_NAME = "不佔用教室（純物品借用）"
+BOOKING_LEAD_HOURS = 24  # 一般師生借用最後期限：至少須於使用開始前 24 小時提出申請
 
 
-def _parse_time(time_str):
-    """將 HH:MM 或 HH:MM:SS 字串轉為 time 物件"""
-    fmt = "%H:%M:%S" if len(time_str.strip()) == 8 else "%H:%M"
-    return datetime.strptime(time_str.strip(), fmt).time()
-
-
-def _get_or_create_virtual_room(cursor):
-    """取得或建立「純物品借用」專用虛擬空間 ID，確保外鍵與列表查詢相容"""
-    cursor.execute("SELECT id FROM rooms WHERE name = %s", (VIRTUAL_ITEM_ROOM_NAME,))
-    row = cursor.fetchone()
-    if row:
-        return row[0]
-    cursor.execute(
+def get_verified_user(cur):
+    """從請求標頭 X-User-Id 取得目前操作者資訊，並確認帳號已通過審核"""
+    user_id = request.headers.get("X-User-Id")
+    if not user_id or not str(user_id).isdigit():
+        return None
+    cur.execute(
         """
-        INSERT INTO rooms (name, department, capacity)
-        VALUES (%s, '管理學院器材室', 0)
-        RETURNING id
+        SELECT u.id, u.username, u.role_id, r.name, u.status
+        FROM users u
+        LEFT JOIN roles r ON u.role_id = r.id
+        WHERE u.id = %s
         """,
-        (VIRTUAL_ITEM_ROOM_NAME,),
+        (int(user_id),),
     )
-    return cursor.fetchone()[0]
+    row = cur.fetchone()
+    if not row or row[4] != "approved":
+        return None
+    return {
+        "id": row[0],
+        "username": row[1],
+        "role_id": row[2],
+        "role": row[3] or "User",
+        "status": row[4],
+        "is_admin": row[2] == 1,
+    }
 
 
-@bookings_bp.route("/api/bookings/rooms", methods=["GET"])
-def get_booking_rooms():
-    """取得可借用教室清單（排除純物品借用虛擬空間）"""
-    conn = None
-    cursor = None
+def format_room_label(room_code, room_name):
+    """防重複組合教室代碼與名稱"""
+    if not room_code:
+        return "純物品借用（不佔用教室）"
+    if not room_name or room_code == room_name:
+        return room_code
+    return f"{room_code} · {room_name}"
+
+
+# ==========================================
+# 1. 取得可借用教室與可借用物品清單
+# ==========================================
+@bookings_bp.route("/api/bookings/resources", methods=["GET"])
+def get_booking_resources():
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute(
+        # 僅撈取開放借用的空間 (is_bookable = TRUE)，過濾掉教師研究室與系辦
+        cur.execute(
             """
-            SELECT id, name, COALESCE(department, '管理學院'), capacity
+            SELECT id, room_code, name, department, floor, capacity, equipment
             FROM rooms
-            WHERE name != %s
-            ORDER BY name ASC
-            """,
-            (VIRTUAL_ITEM_ROOM_NAME,),
+            WHERE is_bookable = TRUE
+            ORDER BY
+                CASE floor
+                    WHEN '4F' THEN 1
+                    WHEN '3F' THEN 2
+                    WHEN '2F' THEN 3
+                    WHEN '1F' THEN 4
+                    WHEN 'B1' THEN 5
+                    WHEN '教A' THEN 6
+                    ELSE 9
+                END,
+                room_code ASC
+            """
         )
-        rooms = [
-            {
+        rooms = []
+        for r in cur.fetchall():
+            rooms.append({
                 "id": r[0],
-                "name": r[1],
-                "department": r[2],
-                "capacity": r[3],
-            }
-            for r in cursor.fetchall()
+                "room_code": r[1],
+                "name": r[2],
+                "display_name": format_room_label(r[1], r[2]),
+                "department": r[3] or "管理學院",
+                "floor": r[4] or "",
+                "capacity": r[5] or 0,
+                "equipment": r[6] or "",
+            })
+
+        cur.execute("SELECT id, name, total_quantity FROM items ORDER BY id ASC")
+        items = [
+            {"id": i[0], "name": i[1], "total_quantity": i[2]}
+            for i in cur.fetchall()
         ]
-        return jsonify({"rooms": rooms}), 200
-    except Exception as e:
-        return jsonify({"message": str(e)}), 500
+
+        cur.execute("SELECT room_id, item_id FROM room_items")
+        room_item_map = {}
+        for rid, iid in cur.fetchall():
+            room_item_map.setdefault(str(rid), []).append(iid)
+
+        return jsonify({
+            "rooms": rooms,
+            "items": items,
+            "room_item_map": room_item_map,
+            "lead_hours": BOOKING_LEAD_HOURS,
+        })
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
-@bookings_bp.route("/api/items", methods=["GET"])
-def get_items():
-    """取得可借用物品清單，並依指定日期與時段計算即時剩餘可借數量"""
-    room_id = request.args.get("room_id", type=int)
+# ==========================================
+# 2. 查詢單日/指定教室已佔用時段（包含核准/待審借用 + 已排定課程）
+# ==========================================
+@bookings_bp.route("/api/bookings/availability", methods=["GET"])
+def check_availability():
     booking_date = (request.args.get("date") or "").strip()
-    start_time = (request.args.get("start_time") or "").strip()
-    end_time = (request.args.get("end_time") or "").strip()
+    room_id = request.args.get("room_id")
 
-    conn = None
-    cursor = None
+    if not booking_date:
+        return jsonify({"error": "請提供查詢日期"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        if room_id:
-            cursor.execute(
+        occupied = []
+
+        # 查詢借用紀錄（pending 與 approved 皆視為佔用）
+        if room_id and str(room_id).isdigit():
+            cur.execute(
                 """
-                SELECT i.id, i.name, i.total_quantity
-                FROM items i
-                JOIN room_items ri ON i.id = ri.item_id
-                WHERE ri.room_id = %s
-                ORDER BY i.id ASC
+                SELECT b.start_time, b.end_time, b.status, b.purpose, u.username
+                FROM bookings b
+                JOIN users u ON b.user_id = u.id
+                WHERE b.booking_date = %s AND b.room_id = %s AND b.status IN ('pending', 'approved')
+                ORDER BY b.start_time ASC
                 """,
-                (room_id,),
+                (booking_date, int(room_id)),
             )
-        else:
-            cursor.execute(
+            for row in cur.fetchall():
+                occupied.append({
+                    "type": "booking",
+                    "start_time": row[0].strftime("%H:%M"),
+                    "end_time": row[1].strftime("%H:%M"),
+                    "status": row[2],
+                    "title": f"空間借用（{'已核准' if row[2] == 'approved' else '審核中'}）",
+                    "owner": row[4],
+                })
+
+            # 查詢模組三已排定課程（scheduled）避免衝堂
+            cur.execute(
                 """
-                SELECT id, name, total_quantity
-                FROM items
-                WHERE name NOT LIKE '%%鑰匙%%'
-                ORDER BY id ASC
-                """
+                SELECT c.start_time, c.end_time, c.course_name, u.username
+                FROM courses c
+                JOIN users u ON c.teacher_id = u.id
+                WHERE c.course_date = %s AND c.room_id = %s AND c.status = 'scheduled'
+                ORDER BY c.start_time ASC
+                """,
+                (booking_date, int(room_id)),
             )
+            for row in cur.fetchall():
+                occupied.append({
+                    "type": "course",
+                    "start_time": row[0].strftime("%H:%M"),
+                    "end_time": row[1].strftime("%H:%M"),
+                    "status": "scheduled",
+                    "title": f"課程排課：{row[2]}",
+                    "owner": row[3],
+                })
 
-        raw_items = cursor.fetchall()
-        items = []
+        # 計算該日各時段物品剩餘數量
+        cur.execute("SELECT id, name, total_quantity FROM items ORDER BY id ASC")
+        items_stock = [
+            {"id": r[0], "name": r[1], "total_quantity": r[2]}
+            for r in cur.fetchall()
+        ]
 
-        t_start = None
-        t_end = None
-        if booking_date and start_time and end_time:
-            try:
-                t_start = _parse_time(start_time)
-                t_end = _parse_time(end_time)
-            except ValueError:
-                t_start = None
-                t_end = None
-
-        for item_id, name, total_qty in raw_items:
-            used_qty = 0
-            if booking_date and t_start and t_end:
-                cursor.execute(
-                    """
-                    SELECT COALESCE(SUM(bi.quantity), 0)
-                    FROM booking_items bi
-                    JOIN bookings b ON bi.booking_id = b.id
-                    WHERE bi.item_id = %s
-                      AND b.booking_date = %s
-                      AND b.status IN ('pending', 'approved')
-                      AND b.start_time < %s
-                      AND b.end_time > %s
-                    """,
-                    (item_id, booking_date, t_end, t_start),
-                )
-                used_qty = int(cursor.fetchone()[0] or 0)
-
-            available_qty = max(0, int(total_qty) - used_qty)
-            items.append({
-                "id": item_id,
-                "name": name,
-                "total_quantity": total_qty,
-                "available_quantity": available_qty,
-            })
-
-        return jsonify({"items": items}), 200
-    except Exception as e:
-        return jsonify({"message": str(e)}), 500
+        return jsonify({
+            "date": booking_date,
+            "room_id": int(room_id) if (room_id and str(room_id).isdigit()) else None,
+            "occupied": occupied,
+            "items": items_stock,
+        })
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
-@bookings_bp.route("/api/bookings/schedule", methods=["GET"])
-def get_room_schedule():
-    """查詢指定教室在特定日期區間的佔用時段"""
-    room_id = request.args.get("room_id", type=int)
-    start_date = request.args.get("start_date")
-    end_date = request.args.get("end_date")
-
-    if not room_id or not start_date or not end_date:
-        return jsonify({"message": "請提供 room_id、start_date 與 end_date"}), 400
-
-    conn = None
-    cursor = None
-    try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        events = []
-
-        # 1. 查詢模組三「正式已排定課程」佔用
-        cursor.execute(
-            """
-            SELECT c.id, c.course_name, u.username, c.course_date, c.start_time, c.end_time
-            FROM courses c
-            JOIN users u ON c.teacher_id = u.id
-            WHERE c.room_id = %s
-              AND c.status = 'scheduled'
-              AND c.course_date BETWEEN %s AND %s
-            ORDER BY c.course_date ASC, c.start_time ASC
-            """,
-            (room_id, start_date, end_date),
-        )
-        for row in cursor.fetchall():
-            events.append({
-                "source": "course",
-                "id": row[0],
-                "title": f"[課程] {row[1]}",
-                "owner": row[2],
-                "date": str(row[3]),
-                "start_time": str(row[4])[:5],
-                "end_time": str(row[5])[:5],
-                "status": "scheduled",
-            })
-
-        # 2. 查詢模組二「已通過與審核中預約」佔用（排除已退件 rejected）
-        cursor.execute(
-            """
-            SELECT b.id, b.purpose, u.username, b.booking_date, b.start_time, b.end_time, b.status
-            FROM bookings b
-            JOIN users u ON b.user_id = u.id
-            WHERE b.room_id = %s
-              AND b.status IN ('pending', 'approved')
-              AND b.booking_date BETWEEN %s AND %s
-            ORDER BY b.booking_date ASC, b.start_time ASC
-            """,
-            (room_id, start_date, end_date),
-        )
-        for row in cursor.fetchall():
-            events.append({
-                "source": "booking",
-                "id": row[0],
-                "title": row[1] or "教室借用",
-                "owner": row[2],
-                "date": str(row[3]),
-                "start_time": str(row[4])[:5],
-                "end_time": str(row[5])[:5],
-                "status": row[6],
-            })
-
-        events.sort(key=lambda x: (x["date"], x["start_time"]))
-        return jsonify({"events": events}), 200
-    except Exception as e:
-        return jsonify({"message": str(e)}), 500
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
-
-
+# ==========================================
+# 3. 送出借用申請（一般師生須符合 24 小時前期限；管理員直接核准且豁免期限）
+# ==========================================
 @bookings_bp.route("/api/bookings", methods=["POST"])
 def create_booking():
-    """送出空間與物品預約申請（支援純借物品模式、時間衝突檢查、鑰匙單副限制與自訂物品）"""
-    data = request.get_json() or {}
-    user_id = data.get("user_id")
-    username = (data.get("username") or "").strip()
-    booking_mode = (data.get("booking_mode") or "room").strip()  # 'room' 或 'item_only'
-    room_id = data.get("room_id")
-    booking_date = (data.get("booking_date") or "").strip()
-    start_time_str = (data.get("start_time") or "").strip()
-    end_time_str = (data.get("end_time") or "").strip()
-    purpose = (data.get("purpose") or "").strip()
-    items = data.get("items") or []
-    custom_items = data.get("custom_items") or []
-
-    is_item_only = booking_mode == "item_only" or not room_id
-
-    conn = None
-    cursor = None
+    data = request.get_json(silent=True) or {}
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"error": "請先登入已通過審核的帳號後再進行借用操作"}), 401
 
-        if not user_id and username:
-            cursor.execute("SELECT id FROM users WHERE username = %s", (username,))
-            u_row = cursor.fetchone()
-            if u_row:
-                user_id = u_row[0]
-        if not user_id:
-            cursor.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1")
-            fallback_u = cursor.fetchone()
-            user_id = fallback_u[0] if fallback_u else None
+        raw_room_id = data.get("room_id")
+        room_id = int(raw_room_id) if (raw_room_id not in (None, "", 0, "0")) else None
+        booking_date_str = (data.get("booking_date") or "").strip()
+        start_time_str = (data.get("start_time") or "").strip()
+        end_time_str = (data.get("end_time") or "").strip()
+        purpose = (data.get("purpose") or "").strip()
+        req_items = data.get("items") or []  # [{"item_id": 1, "quantity": 2}, ...]
 
-        if not all([user_id, booking_date, start_time_str, end_time_str, purpose]):
-            return jsonify({"message": "請完整填寫日期、起訖時間與借用事由"}), 400
+        if not booking_date_str or not start_time_str or not end_time_str:
+            return jsonify({"error": "借用日期、開始時間與結束時間為必填欄位"}), 400
 
-        if not is_item_only and not room_id:
-            return jsonify({"message": "請選擇借用空間或教室"}), 400
+        if not purpose:
+            return jsonify({"error": "請填寫借用事由（例如：專題討論、社團活動、課程使用）"}), 400
 
-        valid_items = [i for i in items if int(i.get("quantity", 0)) > 0]
-        valid_custom = [c for c in custom_items if (c.get("name") or "").strip() and int(c.get("quantity", 0)) > 0]
-        if is_item_only and not valid_items and not valid_custom:
-            return jsonify({"message": "純借用物品模式請至少勾選或新增一項借用物品"}), 400
+        if room_id is None and len(req_items) == 0:
+            return jsonify({"error": "請至少選擇一間借用教室或一項借用物品"}), 400
 
         try:
-            t_start = _parse_time(start_time_str)
-            t_end = _parse_time(end_time_str)
+            start_dt = datetime.strptime(f"{booking_date_str} {start_time_str[:5]}", "%Y-%m-%d %H:%M")
+            end_dt = datetime.strptime(f"{booking_date_str} {end_time_str[:5]}", "%Y-%m-%d %H:%M")
         except ValueError:
-            return jsonify({"message": "時間格式不正確"}), 400
+            return jsonify({"error": "日期或時間格式不正確"}), 400
 
-        if t_start >= t_end:
-            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
+        if end_dt <= start_dt:
+            return jsonify({"error": "結束時間必須晚於開始時間"}), 400
 
-        # 僅在「借用教室」模式下檢查教室時段衝突（排除已退件 rejected）
-        if not is_item_only:
-            cursor.execute(
-                """
-                SELECT course_name, start_time, end_time
-                FROM courses
-                WHERE room_id = %s
-                  AND course_date = %s
-                  AND status = 'scheduled'
-                  AND start_time < %s
-                  AND end_time > %s
-                """,
-                (room_id, booking_date, t_end, t_start),
-            )
-            course_conflict = cursor.fetchone()
-            if course_conflict:
+        # 借用最後期限檢查：一般使用者/教師須至少提前 24 小時申請；管理員豁免此限制
+        now = datetime.now()
+        if not user["is_admin"]:
+            deadline_limit = now + timedelta(hours=BOOKING_LEAD_HOURS)
+            if start_dt < deadline_limit:
                 return jsonify({
-                    "message": f"時段衝突：該時段已有正式課程「{course_conflict[0]}」({str(course_conflict[1])[:5]}-{str(course_conflict[2])[:5]})"
-                }), 409
+                    "error": f"已超過線上借用最後期限！一般申請最遲須於使用開始前 {BOOKING_LEAD_HOURS} 小時提出（最早可預約時段為 {deadline_limit.strftime('%Y-%m-%d %H:%M')} 之後）。如有緊急需求請洽管理學院辦公室。"
+                }), 400
 
-            cursor.execute(
+        # 若有指定教室，檢查教室是否開放借用，以及是否與現有借用/排課衝堂
+        if room_id is not None:
+            cur.execute("SELECT room_code, name, is_bookable FROM rooms WHERE id = %s", (room_id,))
+            room_row = cur.fetchone()
+            if not room_row:
+                return jsonify({"error": "找不到指定的教室"}), 404
+            if not room_row[2]:
+                return jsonify({"error": f"「{room_row[0]} {room_row[1]}」為行政或研究專用空間，不開放線上借用"}), 400
+
+            # 檢查借用衝堂
+            cur.execute(
                 """
-                SELECT id, start_time, end_time, status
-                FROM bookings
+                SELECT id FROM bookings
                 WHERE room_id = %s
                   AND booking_date = %s
                   AND status IN ('pending', 'approved')
                   AND start_time < %s
                   AND end_time > %s
                 """,
-                (room_id, booking_date, t_end, t_start),
+                (room_id, booking_date_str, end_time_str, start_time_str),
             )
-            booking_conflict = cursor.fetchone()
-            if booking_conflict:
-                status_zh = "已核准" if booking_conflict[3] == "approved" else "審核中"
-                return jsonify({
-                    "message": f"時段衝突：該教室在 {str(booking_conflict[1])[:5]}-{str(booking_conflict[2])[:5]} 已有「{status_zh}」的預約"
-                }), 409
-        else:
-            room_id = _get_or_create_virtual_room(cursor)
+            if cur.fetchone():
+                return jsonify({"error": "該教室在此時段已有其他借用申請或已核准預約，請更換時段或教室"}), 409
 
-        # 檢查預設物品庫存與鑰匙規則（排除已退件 rejected）
-        for item in valid_items:
-            item_id = item.get("item_id")
-            req_qty = int(item.get("quantity", 0))
+            # 檢查模組三正式排課衝堂
+            cur.execute(
+                """
+                SELECT course_name FROM courses
+                WHERE room_id = %s
+                  AND course_date = %s
+                  AND status = 'scheduled'
+                  AND start_time < %s
+                  AND end_time > %s
+                """,
+                (room_id, booking_date_str, end_time_str, start_time_str),
+            )
+            conflict_course = cur.fetchone()
+            if conflict_course:
+                return jsonify({"error": f"該時段已有正式排課「{conflict_course[0]}」，無法預約借用"}), 409
 
-            if is_item_only:
-                cursor.execute("SELECT name, total_quantity FROM items WHERE id = %s", (item_id,))
-            else:
-                cursor.execute(
-                    """
-                    SELECT i.name, i.total_quantity
-                    FROM items i
-                    JOIN room_items ri ON i.id = ri.item_id
-                    WHERE i.id = %s AND ri.room_id = %s
-                    """,
-                    (item_id, room_id),
-                )
-            item_row = cursor.fetchone()
+        # 檢查物品庫存是否足夠（計算同一日期、重疊時段內已被借用的數量）
+        validated_items = []
+        for entry in req_items:
+            iid = int(entry.get("item_id", 0))
+            qty = int(entry.get("quantity", 0))
+            if iid <= 0 or qty <= 0:
+                continue
+
+            cur.execute("SELECT name, total_quantity FROM items WHERE id = %s", (iid,))
+            item_row = cur.fetchone()
             if not item_row:
-                return jsonify({"message": "包含未開放借用的物品"}), 400
+                return jsonify({"error": f"找不到指定的物品（ID: {iid}）"}), 404
 
-            item_name, total_qty = item_row[0], item_row[1]
-
-            if "鑰匙" in item_name and req_qty > 1:
-                return jsonify({"message": "每間教室每次僅限借用 1 副鑰匙"}), 400
-
-            cursor.execute(
+            cur.execute(
                 """
                 SELECT COALESCE(SUM(bi.quantity), 0)
                 FROM booking_items bi
@@ -355,323 +291,281 @@ def create_booking():
                 WHERE bi.item_id = %s
                   AND b.booking_date = %s
                   AND b.status IN ('pending', 'approved')
+                  AND b.handover_status != 'returned'
                   AND b.start_time < %s
                   AND b.end_time > %s
                 """,
-                (item_id, booking_date, t_end, t_start),
+                (iid, booking_date_str, end_time_str, start_time_str),
             )
-            used_qty = cursor.fetchone()[0]
-            available_qty = total_qty - used_qty
-
-            if req_qty > available_qty:
+            used_qty = cur.fetchone()[0] or 0
+            available_qty = item_row[1] - used_qty
+            if qty > available_qty:
                 return jsonify({
-                    "message": f"物品庫存不足：「{item_name}」在該時段僅剩 {max(0, available_qty)} 件可借用"
+                    "error": f"「{item_row[0]}」在該時段剩餘數量不足（剩餘 {max(0, available_qty)} 件，您申請了 {qty} 件）"
                 }), 409
 
-        # 寫入預約主表
-        cursor.execute(
+            validated_items.append((iid, qty))
+
+        # 管理員直接登記免審核（status='approved'）；師生申請為待審核（status='pending'）
+        initial_status = "approved" if user["is_admin"] else "pending"
+        admin_note = "管理員後台直接登記核准" if user["is_admin"] else None
+
+        cur.execute(
             """
-            INSERT INTO bookings (user_id, room_id, booking_date, start_time, end_time, purpose, status, handover_status)
-            VALUES (%s, %s, %s, %s, %s, %s, 'pending', 'none')
+            INSERT INTO bookings (user_id, room_id, booking_date, start_time, end_time, purpose, status, admin_comment)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (user_id, room_id, booking_date, t_start, t_end, purpose),
+            (user["id"], room_id, booking_date_str, start_time_str, end_time_str, purpose, initial_status, admin_note),
         )
-        booking_id = cursor.fetchone()[0]
+        booking_id = cur.fetchone()[0]
 
-        for item in valid_items:
-            cursor.execute(
+        for iid, qty in validated_items:
+            cur.execute(
                 "INSERT INTO booking_items (booking_id, item_id, quantity) VALUES (%s, %s, %s)",
-                (booking_id, item.get("item_id"), int(item.get("quantity", 1))),
-            )
-
-        for c_item in valid_custom:
-            c_name = (c_item.get("name") or "").strip()
-            c_qty = int(c_item.get("quantity", 1))
-            cursor.execute(
-                """
-                INSERT INTO items (name, total_quantity)
-                VALUES (%s, 10)
-                ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-                RETURNING id
-                """,
-                (c_name,),
-            )
-            c_item_id = cursor.fetchone()[0]
-            cursor.execute(
-                "INSERT INTO booking_items (booking_id, item_id, quantity) VALUES (%s, %s, %s)",
-                (booking_id, c_item_id, c_qty),
+                (booking_id, iid, qty),
             )
 
         conn.commit()
-        return jsonify({"message": "預約申請已送出，請等待管理員審核", "booking_id": booking_id}), 201
-
+        msg = (
+            "管理員場地／器材登記已完成並自動核准！"
+            if user["is_admin"]
+            else "借用申請已送出！請靜待管理員審核（可於下方紀錄隨時查看進度）。"
+        )
+        return jsonify({"message": msg, "booking_id": booking_id, "status": initial_status}), 201
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": f"預約建立失敗：{str(e)}"}), 500
+        conn.rollback()
+        return jsonify({"error": f"借用申請失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
+# ==========================================
+# 4. 查詢借用紀錄（一般師生看自己的紀錄；管理員看全館所有申請）
+# ==========================================
 @bookings_bp.route("/api/bookings", methods=["GET"])
 def list_bookings():
-    """查詢借用紀錄"""
-    user_id = request.args.get("user_id", type=int)
-    conn = None
-    cursor = None
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"error": "請先登入已通過審核的帳號"}), 401
 
-        base_sql = """
-            SELECT
-                b.id, b.user_id, u.username,
-                b.room_id, r.name AS room_name,
-                COALESCE(r.department, '管理學院') AS department,
-                b.booking_date, b.start_time, b.end_time,
-                b.purpose, b.status, b.admin_comment, b.handover_status,
-                b.created_at
-            FROM bookings b
-            JOIN users u ON b.user_id = u.id
-            LEFT JOIN rooms r ON b.room_id = r.id
-        """
-        if user_id:
-            cursor.execute(base_sql + " WHERE b.user_id = %s ORDER BY b.created_at DESC", (user_id,))
+        scope = request.args.get("scope", "auto")
+        if user["is_admin"] and scope != "mine":
+            cur.execute(
+                """
+                SELECT b.id, b.user_id, u.username, u.email, u.phone,
+                       b.room_id, r.room_code, r.name,
+                       b.booking_date, b.start_time, b.end_time,
+                       b.purpose, b.status, b.admin_comment, b.handover_status, b.created_at
+                FROM bookings b
+                JOIN users u ON b.user_id = u.id
+                LEFT JOIN rooms r ON b.room_id = r.id
+                ORDER BY
+                    CASE b.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+                    b.booking_date DESC,
+                    b.start_time ASC
+                """
+            )
         else:
-            cursor.execute(base_sql + " ORDER BY b.created_at DESC")
+            cur.execute(
+                """
+                SELECT b.id, b.user_id, u.username, u.email, u.phone,
+                       b.room_id, r.room_code, r.name,
+                       b.booking_date, b.start_time, b.end_time,
+                       b.purpose, b.status, b.admin_comment, b.handover_status, b.created_at
+                FROM bookings b
+                JOIN users u ON b.user_id = u.id
+                LEFT JOIN rooms r ON b.room_id = r.id
+                WHERE b.user_id = %s
+                ORDER BY b.booking_date DESC, b.start_time ASC
+                """,
+                (user["id"],),
+            )
 
-        rows = cursor.fetchall()
+        rows = cur.fetchall()
         booking_ids = [r[0] for r in rows]
 
-        items_map = {}
+        items_by_booking = {}
         if booking_ids:
-            cursor.execute(
+            cur.execute(
                 """
-                SELECT bi.booking_id, i.name, bi.quantity
+                SELECT bi.booking_id, i.id, i.name, bi.quantity
                 FROM booking_items bi
                 JOIN items i ON bi.item_id = i.id
                 WHERE bi.booking_id = ANY(%s)
+                ORDER BY i.id ASC
                 """,
                 (booking_ids,),
             )
-            for b_id, i_name, qty in cursor.fetchall():
-                items_map.setdefault(b_id, []).append({"name": i_name, "quantity": qty})
+            for bid, iid, iname, qty in cur.fetchall():
+                items_by_booking.setdefault(bid, []).append({
+                    "item_id": iid,
+                    "name": iname,
+                    "quantity": qty,
+                })
 
-        result = []
+        results = []
         for r in rows:
-            result.append({
+            results.append({
                 "id": r[0],
                 "user_id": r[1],
                 "username": r[2],
-                "room_id": r[3],
-                "room_name": r[4] or VIRTUAL_ITEM_ROOM_NAME,
-                "department": r[5],
-                "booking_date": str(r[6]),
-                "start_time": str(r[7])[:5],
-                "end_time": str(r[8])[:5],
-                "purpose": r[9] or "",
-                "status": r[10],
-                "admin_comment": r[11] or "",
-                "handover_status": r[12],
-                "created_at": str(r[13]),
-                "items": items_map.get(r[0], []),
+                "email": r[3],
+                "phone": r[4] or "",
+                "room_id": r[5],
+                "room_code": r[6] or "",
+                "room_name": format_room_label(r[6], r[7]),
+                "booking_date": r[8].strftime("%Y-%m-%d"),
+                "start_time": r[9].strftime("%H:%M"),
+                "end_time": r[10].strftime("%H:%M"),
+                "purpose": r[11] or "",
+                "status": r[12],
+                "admin_comment": r[13] or "",
+                "handover_status": r[14] or "none",
+                "created_at": r[15].strftime("%Y-%m-%d %H:%M") if r[15] else "",
+                "items": items_by_booking.get(r[0], []),
             })
 
-        return jsonify({"bookings": result}), 200
-    except Exception as e:
-        return jsonify({"message": str(e)}), 500
+        return jsonify(results)
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
-@bookings_bp.route("/api/bookings/<int:booking_id>/review", methods=["PUT"])
-def review_booking(booking_id):
-    """管理員審核預約申請（通過前再次執行教室時段與器材庫存衝突檢查；退件時自動重置領用狀態）"""
-    data = request.get_json() or {}
-    new_status = data.get("status")
-    admin_comment = (data.get("admin_comment") or "").strip()
-
-    if new_status not in ("approved", "rejected"):
-        return jsonify({"message": "無效的審核狀態"}), 400
-
-    conn = None
-    cursor = None
+# ==========================================
+# 5. 申請人自行取消尚在審核中的借用申請
+# ==========================================
+@bookings_bp.route("/api/bookings/<int:booking_id>/cancel", methods=["PUT"])
+def cancel_booking(booking_id):
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
+        user = get_verified_user(cur)
+        if not user:
+            return jsonify({"error": "請先登入"}), 401
 
-        cursor.execute(
-            """
-            SELECT b.room_id, r.name, b.booking_date, b.start_time, b.end_time
-            FROM bookings b
-            LEFT JOIN rooms r ON b.room_id = r.id
-            WHERE b.id = %s
-            """,
+        cur.execute("SELECT user_id, status FROM bookings WHERE id = %s", (booking_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"error": "找不到該筆借用紀錄"}), 404
+
+        if row[0] != user["id"] and not user["is_admin"]:
+            return jsonify({"error": "無權限取消他人的借用申請"}), 403
+
+        if row[1] != "pending" and not user["is_admin"]:
+            return jsonify({"error": "僅限「待審核」狀態的申請可由申請人自行取消，已核准紀錄請洽管理員"}), 400
+
+        cur.execute(
+            "UPDATE bookings SET status = 'rejected', admin_comment = COALESCE(admin_comment, '申請人自行取消') WHERE id = %s",
             (booking_id,),
         )
-        target = cursor.fetchone()
-        if not target:
-            return jsonify({"message": "找不到該筆預約申請"}), 404
+        conn.commit()
+        return jsonify({"message": "已取消該筆借用申請"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"取消失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
 
-        room_id, room_name, b_date, b_start, b_end = target
 
-        # 核准前二次驗證衝突
-        if new_status == "approved":
-            is_virtual_room = (room_name == VIRTUAL_ITEM_ROOM_NAME) or (room_id is None)
-            if not is_virtual_room:
-                # 1. 檢查正式課程
-                cursor.execute(
-                    """
-                    SELECT course_name FROM courses
-                    WHERE room_id = %s AND course_date = %s AND status = 'scheduled'
-                      AND start_time < %s AND end_time > %s
-                    """,
-                    (room_id, b_date, b_end, b_start),
-                )
-                c_conflict = cursor.fetchone()
-                if c_conflict:
-                    return jsonify({"message": f"無法核准：該時段已排定正式課程「{c_conflict[0]}」"}), 409
+# ==========================================
+# 6. 管理員專屬：審核通過 / 退件（含衝堂複檢與審核意見）
+# ==========================================
+@bookings_bp.route("/api/bookings/<int:booking_id>/review", methods=["PUT"])
+def review_booking(booking_id):
+    data = request.get_json(silent=True) or {}
+    decision = (data.get("status") or "").strip()
+    comment = (data.get("admin_comment") or "").strip()
 
-                # 2. 檢查其他已核准預約
-                cursor.execute(
-                    """
-                    SELECT id, start_time, end_time FROM bookings
-                    WHERE room_id = %s AND booking_date = %s AND status = 'approved'
-                      AND id != %s AND start_time < %s AND end_time > %s
-                    """,
-                    (room_id, b_date, booking_id, b_end, b_start),
-                )
-                b_conflict = cursor.fetchone()
-                if b_conflict:
-                    return jsonify({
-                        "message": f"無法核准：該教室於 {str(b_conflict[1])[:5]}-{str(b_conflict[2])[:5]} 已有其他已核准預約 (#{b_conflict[0]})"
-                    }), 409
+    if decision not in ("approved", "rejected"):
+        return jsonify({"error": "審核狀態僅限 approved 或 rejected"}), 400
 
-            # 3. 檢查該筆申請的物品庫存是否仍足夠
-            cursor.execute(
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = get_verified_user(cur)
+        if not user or not user["is_admin"]:
+            return jsonify({"error": "僅限管理員執行借用審核"}), 403
+
+        cur.execute(
+            "SELECT room_id, booking_date, start_time, end_time FROM bookings WHERE id = %s",
+            (booking_id,),
+        )
+        bk = cur.fetchone()
+        if not bk:
+            return jsonify({"error": "找不到該筆借用申請"}), 404
+
+        # 若核准，再次確認沒有其他已核准的衝堂紀錄
+        if decision == "approved" and bk[0] is not None:
+            cur.execute(
                 """
-                SELECT bi.item_id, i.name, i.total_quantity, bi.quantity
-                FROM booking_items bi
-                JOIN items i ON bi.item_id = i.id
-                WHERE bi.booking_id = %s
+                SELECT id FROM bookings
+                WHERE room_id = %s
+                  AND booking_date = %s
+                  AND status = 'approved'
+                  AND id != %s
+                  AND start_time < %s
+                  AND end_time > %s
                 """,
-                (booking_id,),
+                (bk[0], bk[1], booking_id, bk[3], bk[2]),
             )
-            for item_id, i_name, total_qty, req_qty in cursor.fetchall():
-                cursor.execute(
-                    """
-                    SELECT COALESCE(SUM(bi.quantity), 0)
-                    FROM booking_items bi
-                    JOIN bookings b ON bi.booking_id = b.id
-                    WHERE bi.item_id = %s AND b.booking_date = %s
-                      AND b.status = 'approved' AND b.id != %s
-                      AND b.start_time < %s AND b.end_time > %s
-                    """,
-                    (item_id, b_date, booking_id, b_end, b_start),
-                )
-                approved_used = int(cursor.fetchone()[0] or 0)
-                if approved_used + int(req_qty) > int(total_qty):
-                    return jsonify({
-                        "message": f"無法核准：「{i_name}」在該時段剩餘庫存不足（總數 {total_qty}，已核准借出 {approved_used}）"
-                    }), 409
+            if cur.fetchone():
+                return jsonify({"error": "此時段已有其他「已核准」借用紀錄，無法重複核准"}), 409
 
-        cursor.execute(
-            """
-            UPDATE bookings
-            SET status = %s,
-                admin_comment = %s,
-                handover_status = CASE WHEN %s = 'rejected' THEN 'none' ELSE handover_status END
-            WHERE id = %s
-            RETURNING id
-            """,
-            (new_status, admin_comment, new_status, booking_id),
+        cur.execute(
+            "UPDATE bookings SET status = %s, admin_comment = %s WHERE id = %s",
+            (decision, comment or None, booking_id),
         )
         conn.commit()
-        return jsonify({"message": "審核狀態已更新"}), 200
+        label = "已核准通過" if decision == "approved" else "已退件"
+        return jsonify({"message": f"借用申請 #{booking_id} {label}"})
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": str(e)}), 500
+        conn.rollback()
+        return jsonify({"error": f"審核失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
 
+# ==========================================
+# 7. 管理員專屬：物品領用 / 歸還登記（handover_status）
+# ==========================================
 @bookings_bp.route("/api/bookings/<int:booking_id>/handover", methods=["PUT"])
-def update_handover(booking_id):
-    """管理員登記鑰匙與物品領用／歸還狀態"""
-    data = request.get_json() or {}
-    handover_status = data.get("handover_status")
+def update_handover_status(booking_id):
+    data = request.get_json(silent=True) or {}
+    handover = (data.get("handover_status") or "").strip()
+    if handover not in ("none", "borrowed", "returned"):
+        return jsonify({"error": "無效的領用狀態"}), 400
 
-    if handover_status not in ("none", "borrowed", "returned"):
-        return jsonify({"message": "無效的領用狀態"}), 400
-
-    conn = None
-    cursor = None
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE bookings
-            SET handover_status = %s
-            WHERE id = %s
-            RETURNING id
-            """,
-            (handover_status, booking_id),
-        )
-        if not cursor.fetchone():
-            return jsonify({"message": "找不到該筆預約申請"}), 404
+        user = get_verified_user(cur)
+        if not user or not user["is_admin"]:
+            return jsonify({"error": "僅限管理員操作物品領用與歸還登記"}), 403
 
-        conn.commit()
-        return jsonify({"message": "領用歸還狀態已更新"}), 200
-    except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": str(e)}), 500
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
-
-
-@bookings_bp.route("/api/bookings/<int:booking_id>", methods=["DELETE"])
-def cancel_booking(booking_id):
-    """使用者取消尚未審核的借用申請"""
-    user_id = request.args.get("user_id", type=int)
-    conn = None
-    cursor = None
-    try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute("SELECT user_id, status FROM bookings WHERE id = %s", (booking_id,))
-        row = cursor.fetchone()
+        cur.execute("SELECT status FROM bookings WHERE id = %s", (booking_id,))
+        row = cur.fetchone()
         if not row:
-            return jsonify({"message": "找不到該筆申請"}), 404
-        if user_id and row[0] != user_id:
-            return jsonify({"message": "無權取消他人的預約申請"}), 403
-        if row[1] != "pending":
-            return jsonify({"message": "僅可取消「待審核」狀態的申請"}), 400
+            return jsonify({"error": "找不到該筆借用紀錄"}), 404
+        if row[0] != "approved":
+            return jsonify({"error": "僅限「已核准」的申請才能辦理領用或歸還"}), 400
 
-        cursor.execute("DELETE FROM bookings WHERE id = %s", (booking_id,))
+        cur.execute(
+            "UPDATE bookings SET handover_status = %s WHERE id = %s",
+            (handover, booking_id),
+        )
         conn.commit()
-        return jsonify({"message": "已取消該筆借用申請"}), 200
+        label = {"none": "重設為未領用", "borrowed": "已登記領出", "returned": "已登記歸還"}[handover]
+        return jsonify({"message": f"借用單 #{booking_id} {label}"})
     except Exception as e:
-        if conn:
-            conn.rollback()
-        return jsonify({"message": str(e)}), 500
+        conn.rollback()
+        return jsonify({"error": f"狀態更新失敗：{str(e)}"}), 500
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
