@@ -15,7 +15,7 @@
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   python backend\app.py
+   ..\venv\Scripts\python.exe app.py
    ```
 ![啟動後端](image/a.png)
 
