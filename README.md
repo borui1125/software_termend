@@ -40,9 +40,12 @@ python -m http.server 5500 --directory frontend
 | --- | --- |
 | `index.html` | 首頁；登入後選擇功能模組 |
 | `login.html` | 登入或註冊帳號 |
-| `searchings.html` | 瀏覽空間資訊與借用前須知 |
+| `searchings.html` | 空間導覽總覽；查看借用前須知、選擇樓層或開啟 360 度環景 |
+| `rooms.html?floor=<樓層>` | 查看指定樓層的平面圖與教室資訊；樓層參數可使用 `B1`、`1` 至 `5`，例如 `rooms.html?floor=5` |
+| `panorama.html` | 瀏覽 360 度環景；可從特定教室連結開啟該空間環景 |
 | `bookings.html` | 申請教室／物品借用及查看借用狀況 |
 | `courses.html` | 查詢與管理課程排程 |
+| `profile.html` | 查看及編輯個人資料、變更密碼 |
 | `admin_users.html` | 管理帳號與角色（管理員使用） |
 <img width="300" height="361" alt="b" src="https://github.com/user-attachments/assets/3f5644d9-8ba3-41da-9fc3-099c2e047199" />
 <img width="300" height="356" alt="f" src="https://github.com/user-attachments/assets/cf279823-1d3b-481c-a3a0-bdf81c8a6985" />
