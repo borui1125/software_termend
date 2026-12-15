@@ -49,7 +49,6 @@ python -m http.server 5500 --directory frontend
 | `admin_users.html` | 管理帳號與角色（管理員使用） |
 <img width="300" height="361" alt="b" src="https://github.com/user-attachments/assets/3f5644d9-8ba3-41da-9fc3-099c2e047199" />
 <img width="300" height="356" alt="f" src="https://github.com/user-attachments/assets/cf279823-1d3b-481c-a3a0-bdf81c8a6985" />
-<img width="300" height="353" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
 <img width="300" height="341" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
 <img width="300" height="347" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
 <img width="300" height="347" alt="螢幕擷取畫面 2026-12-12 232421" src="https://github.com/user-attachments/assets/3968056a-e060-475c-8349-6a1b730dd26c" />
