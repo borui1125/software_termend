@@ -1,5 +1,5 @@
-<img width="1625" height="987" alt="eee" src="https://github.com/user-attachments/assets/a0346034-38e6-4ea6-94bd-89dd85b0ca85" />
-# 第15組 管院小幫手
+# 第15組 管理學院空間與教學平台
+Spatial & Academic Portal
 組員:許耘芯、卓柏睿、余采霏
 
 管理學院服務平台，包含空間查詢、場地與物品借用、課程排課及帳號管理。
