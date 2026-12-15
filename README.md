@@ -1,3 +1,4 @@
+<img width="1625" height="987" alt="eee" src="https://github.com/user-attachments/assets/a0346034-38e6-4ea6-94bd-89dd85b0ca85" />
 # 第15組 管院小幫手
 組員:許耘芯、卓柏睿、余采霏
 
@@ -47,10 +48,11 @@ python -m http.server 5500 --directory frontend
 | `courses.html` | 查詢與管理課程排程 |
 | `profile.html` | 查看及編輯個人資料、變更密碼 |
 | `admin_users.html` | 管理帳號與角色（管理員使用） |
-<img width="300" height="297" alt="ccc" src="https://github.com/user-attachments/assets/0022c4f5-91d9-4008-b66f-3100d7cdbce6" />
-<img width="300" height="290" alt="ddd" src="https://github.com/user-attachments/assets/f05cbebd-88ee-4507-92e6-0dfcd9a143d3" />
-<img width="300" height="292" alt="aaa" src="https://github.com/user-attachments/assets/d2af821b-6df4-4291-9a17-eeffa1bf30b3" />
-<img width="300" height="285" alt="bbb" src="https://github.com/user-attachments/assets/a75a7e5d-19c1-4f32-b681-1fedd6787b78" />
+<img width="350" height="297" alt="ccc" src="https://github.com/user-attachments/assets/0022c4f5-91d9-4008-b66f-3100d7cdbce6" />
+<img width="350" height="290" alt="ddd" src="https://github.com/user-attachments/assets/f05cbebd-88ee-4507-92e6-0dfcd9a143d3" />
+<img width="350" height="292" alt="aaa" src="https://github.com/user-attachments/assets/d2af821b-6df4-4291-9a17-eeffa1bf30b3" />
+<img width="350" height="285" alt="bbb" src="https://github.com/user-attachments/assets/a75a7e5d-19c1-4f32-b681-1fedd6787b78" />
+<img width="350" height="287" alt="eee" src="https://github.com/user-attachments/assets/63928b43-5257-49aa-8622-33e257006dbb" />
 
 
 
