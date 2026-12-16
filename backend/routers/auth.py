@@ -47,10 +47,7 @@ def require_admin(cur):
 
 
 # ==========================================
-# 1. 使用者註冊（預設 pending 待審核 + 單一信箱限制）
-# ==========================================
-# ==========================================
-# 1. 使用者註冊（預設 pending 待審核 + 單一信箱限制）
+# 1. 使用者註冊（預設 pending 待審核 + 單一信箱限制 + 退件可重新申請）
 # ==========================================
 @auth_bp.route("/api/register", methods=["POST"])
 def register():
@@ -76,17 +73,54 @@ def register():
     conn = get_conn()
     cur = conn.cursor()
     try:
-        # 檢查帳號名稱是否重複
+        # 1. 先查詢此電子信箱是否已存在
+        cur.execute("SELECT id, status FROM users WHERE LOWER(email) = %s", (email,))
+        existing_email = cur.fetchone()
+
+        if existing_email:
+            # 若非退件狀態（pending 或 approved），禁止重複註冊
+            if existing_email[1] != "rejected":
+                return jsonify({"error": "此電子信箱已被註冊，每個信箱僅限申請一組帳號"}), 409
+
+            # 若為退件狀態，檢查新填寫的帳號名稱是否與其他人的帳號衝突
+            cur.execute(
+                "SELECT id FROM users WHERE LOWER(username) = LOWER(%s) AND id != %s",
+                (username, existing_email[0]),
+            )
+            if cur.fetchone():
+                return jsonify({"error": "此帳號名稱已被其他使用者使用，請更換其他名稱"}), 409
+
+            # 覆寫原本被退件的紀錄，重設為 pending 並清空舊退件理由
+            cur.execute(
+                """
+                UPDATE users
+                SET username = %s, password = %s, phone = %s, role_id = %s,
+                    status = 'pending', admin_comment = NULL
+                WHERE id = %s
+                RETURNING id, username, email, role_id, status
+                """,
+                (username, password, phone or None, role_id, existing_email[0]),
+            )
+            new_user = cur.fetchone()
+            conn.commit()
+            return jsonify({
+                "message": "已重新送出註冊申請！您的帳號目前為「待審核」狀態，需經管理員核准後方可登入使用。",
+                "user": {
+                    "id": new_user[0],
+                    "username": new_user[1],
+                    "email": new_user[2],
+                    "role_id": new_user[3],
+                    "role": ROLE_MAP.get(new_user[3], "User"),
+                    "status": new_user[4],
+                },
+            }), 201
+
+        # 2. 全新信箱註冊：檢查帳號名稱是否重複
         cur.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(%s)", (username,))
         if cur.fetchone():
             return jsonify({"error": "此帳號名稱已被使用，請更換其他名稱"}), 409
 
-        # 檢查電子信箱是否已申請過帳號（一個郵件只能申請一個帳號）
-        cur.execute("SELECT id FROM users WHERE LOWER(email) = %s", (email,))
-        if cur.fetchone():
-            return jsonify({"error": "此電子信箱已被註冊，每個信箱僅限申請一組帳號"}), 409
-
-        # 新註冊帳號一律設為 pending（待管理員審核通過方可使用）
+        # 3. 寫入全新待審核帳號
         cur.execute(
             """
             INSERT INTO users (username, email, password, phone, role_id, status)
@@ -285,7 +319,11 @@ def admin_list_users():
 
         cur.execute(
             """
+<<<<<<< Updated upstream
             SELECT u.id, u.username, u.email, u.phone, u.role_id, r.name, u.status, u.created_at
+=======
+            SELECT u.id, u.username, u.email, u.phone, u.role_id, r.name, u.status, u.created_at, u.admin_comment
+>>>>>>> Stashed changes
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
             ORDER BY
@@ -328,7 +366,15 @@ def admin_update_user_status(target_id):
         if admin_user["id"] == target_id and new_status != "approved":
             return jsonify({"error": "無法停用目前正在登入的管理員帳號"}), 400
 
+<<<<<<< Updated upstream
         cur.execute("UPDATE users SET status = %s WHERE id = %s RETURNING username", (new_status, target_id))
+=======
+        comment_to_save = admin_comment if new_status == "rejected" else None
+        cur.execute(
+            "UPDATE users SET status = %s, admin_comment = %s WHERE id = %s RETURNING username",
+            (new_status, comment_to_save, target_id),
+        )
+>>>>>>> Stashed changes
         updated = cur.fetchone()
         if not updated:
             return jsonify({"error": "找不到該使用者"}), 404

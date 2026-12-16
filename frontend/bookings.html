@@ -151,6 +151,20 @@
             font-weight: 600;
         }
 
+        .ed-item-qty.is-over-stock {
+            border-color: #C84B31 !important;
+            background-color: #FFF5F5 !important;
+            color: #B42318 !important;
+        }
+
+        .ed-stock-warn {
+            display: block;
+            color: #C84B31;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 3px;
+        }
+
         .ed-key-fixed-pill {
             display: inline-flex;
             align-items: center;
@@ -333,7 +347,6 @@
             transition: var(--transition-smooth);
         }
 
-        /* 教室鑰匙專屬庫存卡片（支援滑鼠懸停顯示借出教室） */
         .ed-inv-card.is-key-card {
             background: #FCF9F2;
             border: 1px solid #DFC99B;
@@ -910,6 +923,8 @@
         let allBookings = [];
         let currentFilter = 'all';
         let currentSearchKeyword = '';
+        let spaceItemAvailMap = {};
+        let equipItemAvailMap = {};
 
         // 一般使用者日曆狀態
         const todayObj = new Date();
@@ -1040,8 +1055,7 @@
             }
 
             document.getElementById('banner-title').textContent = '線上借用期限規範：最遲須於使用開始前 24 小時提出申請（每間教室限借 1 把鑰匙）';
-            document.getElementById('banner-desc').textContent =
-                '';
+            document.getElementById('banner-desc').textContent = '';
             document.getElementById('banner-badge').textContent = '24H LEAD TIME';
 
             const spDate = document.getElementById('sp-date');
@@ -1061,7 +1075,9 @@
                     panelEquip.classList.toggle('hidden', targetId !== 'panel-equip');
                     panelRecords.classList.toggle('hidden', targetId !== 'panel-records');
 
-                    if (targetId === 'panel-records') {
+                    if (targetId === 'panel-equip') {
+                        refreshSlotItemAvailability('equip');
+                    } else if (targetId === 'panel-records') {
                         loadBookings();
                     }
                 });
@@ -1076,7 +1092,7 @@
         }
 
         /* =====================================================================
-           管理員專屬：全院借用日曆 ＋ 借用物品即時庫存（含教室鑰匙專屬懸停卡片）
+           管理員專屬：全院借用日曆 ＋ 借用物品即時庫存
            ===================================================================== */
         function initAdminCalendarEvents() {
             document.getElementById('admin-cal-prev-btn').addEventListener('click', () => {
@@ -1294,7 +1310,7 @@
         }
 
         /* =====================================================================
-           一般使用者：載入資源與空間借用日曆
+           一般使用者：載入資源、即時庫存檢查與空間借用日曆
            ===================================================================== */
         async function loadResources() {
             try {
@@ -1319,6 +1335,86 @@
             }
         }
 
+        async function refreshSlotItemAvailability(mode) {
+            const isSpace = mode === 'space';
+            const dateVal = document.getElementById(isSpace ? 'sp-date' : 'eq-date').value;
+            const startVal = document.getElementById(isSpace ? 'sp-start' : 'eq-start').value;
+            const endVal = document.getElementById(isSpace ? 'sp-end' : 'eq-end').value;
+
+            if (!dateVal || !startVal || !endVal || startVal >= endVal) return;
+
+            try {
+                const res = await EditorialUI.apiFetch(
+                    `/api/bookings/items-availability?date=${encodeURIComponent(dateVal)}&start_time=${encodeURIComponent(startVal)}&end_time=${encodeURIComponent(endVal)}`
+                );
+                if (isSpace) {
+                    spaceItemAvailMap = res.availability || {};
+                    updateQtyInputsStockUI('sp');
+                } else {
+                    equipItemAvailMap = res.availability || {};
+                    updateQtyInputsStockUI('eq');
+                }
+            } catch (_) {
+                // 查詢失敗時維持館藏上限
+            }
+        }
+
+        function validateSingleItemInput(inp) {
+            const remaining = parseInt(inp.dataset.remaining ?? inp.max ?? '0', 10);
+            const val = parseInt(inp.value, 10) || 0;
+            const row = inp.closest('.ed-item-row');
+            const warnEl = row ? row.querySelector('.ed-stock-warn') : null;
+
+            if (val > remaining) {
+                inp.classList.add('is-over-stock');
+                if (warnEl) {
+                    warnEl.textContent = remaining === 0
+                        ? '⚠ 庫存不夠：此時段已全數借出（剩餘 0 件）'
+                        : `⚠ 庫存不夠：此時段僅剩 ${remaining} 件可借`;
+                    warnEl.classList.remove('hidden');
+                }
+                return false;
+            } else {
+                inp.classList.remove('is-over-stock');
+                if (warnEl) {
+                    warnEl.textContent = '';
+                    warnEl.classList.add('hidden');
+                }
+                return true;
+            }
+        }
+
+        function updateQtyInputsStockUI(prefix) {
+            const availMap = prefix === 'sp' ? spaceItemAvailMap : equipItemAvailMap;
+            document.querySelectorAll(`.${prefix}-item-qty`).forEach(inp => {
+                const itemId = String(inp.dataset.itemId);
+                const info = availMap[itemId];
+                const remaining = info ? info.remaining : parseInt(inp.dataset.total || inp.max || '0', 10);
+                const total = info ? info.total : parseInt(inp.dataset.total || inp.max || '0', 10);
+
+                inp.dataset.remaining = remaining;
+                inp.max = remaining;
+                inp.disabled = (remaining === 0 && (parseInt(inp.value, 10) || 0) === 0);
+
+                const row = inp.closest('.ed-item-row');
+                const metaEl = row ? row.querySelector('.ed-item-stock-meta') : null;
+                if (metaEl) {
+                    metaEl.textContent = remaining === 0
+                        ? `（此時段已借滿，剩餘 0 / 館藏 ${total}）`
+                        : `（此時段剩餘 ${remaining} / 館藏 ${total}）`;
+                    metaEl.style.color = remaining === 0 ? '#C84B31' : 'var(--ed-ink-muted)';
+                }
+                validateSingleItemInput(inp);
+            });
+        }
+
+        function bindQtyInputListeners(container) {
+            container.querySelectorAll('.ed-item-qty').forEach(inp => {
+                inp.addEventListener('input', () => validateSingleItemInput(inp));
+                inp.addEventListener('change', () => validateSingleItemInput(inp));
+            });
+        }
+
         function renderSpaceSubItems() {
             const roomId = document.getElementById('sp-room').value;
             const hintEl = document.getElementById('sp-room-hint');
@@ -1335,7 +1431,6 @@
                 hintEl.textContent = `管理單位：${room.department} ｜ 配備：${room.equipment || '標準教學設備'}`;
             }
 
-            // 第一行固定顯示教室鑰匙，直接標示「1 把」（每間教室限借 1 把）
             const keyItem = rawAllItems.find(it => it.is_key || String(it.name || '').includes('鑰匙'));
             const keyLabel = keyItem ? keyItem.name : '教室鑰匙（含冷氣遙控器）';
             const keyDataAttr = keyItem ? `data-key-item-id="${keyItem.id}"` : '';
@@ -1357,14 +1452,20 @@
                 <div class="ed-item-row">
                     <div>
                         <strong>${EditorialUI.escapeHtml(it.name)}</strong>
-                        <span style="color: var(--ed-ink-muted); font-size: 12px;">（館藏 ${it.total_quantity}）</span>
+                        <span class="ed-item-stock-meta" style="color: var(--ed-ink-muted); font-size: 12px;">（館藏 ${it.total_quantity}）</span>
+                        <span class="ed-stock-warn hidden"></span>
                     </div>
                     <input type="number" min="0" max="${it.total_quantity}" value="0"
-                           class="ed-item-qty sp-item-qty" data-item-id="${it.id}">
+                           class="ed-item-qty sp-item-qty"
+                           data-item-id="${it.id}"
+                           data-total="${it.total_quantity}"
+                           data-remaining="${it.total_quantity}">
                 </div>
             `).join('');
 
             container.innerHTML = rowsHtml;
+            bindQtyInputListeners(container);
+            refreshSlotItemAvailability('space');
         }
 
         function renderEquipOnlyItems() {
@@ -1377,12 +1478,18 @@
                 <div class="ed-item-row">
                     <div>
                         <strong>${EditorialUI.escapeHtml(it.name)}</strong>
-                        <span style="color: var(--ed-ink-muted); font-size: 12px;">（館藏總數 ${it.total_quantity}）</span>
+                        <span class="ed-item-stock-meta" style="color: var(--ed-ink-muted); font-size: 12px;">（館藏總數 ${it.total_quantity}）</span>
+                        <span class="ed-stock-warn hidden"></span>
                     </div>
                     <input type="number" min="0" max="${it.total_quantity}" value="0"
-                           class="ed-item-qty eq-item-qty" data-item-id="${it.id}">
+                           class="ed-item-qty eq-item-qty"
+                           data-item-id="${it.id}"
+                           data-total="${it.total_quantity}"
+                           data-remaining="${it.total_quantity}">
                 </div>
             `).join('');
+            bindQtyInputListeners(container);
+            refreshSlotItemAvailability('equip');
         }
 
         function initCalendarEvents() {
@@ -1416,6 +1523,13 @@
                 } else {
                     renderCalendar();
                 }
+            });
+
+            ['sp-date', 'sp-start', 'sp-end'].forEach(id => {
+                document.getElementById(id).addEventListener('change', () => refreshSlotItemAvailability('space'));
+            });
+            ['eq-date', 'eq-start', 'eq-end'].forEach(id => {
+                document.getElementById(id).addEventListener('change', () => refreshSlotItemAvailability('equip'));
             });
 
             document.getElementById('cal-prev-btn').addEventListener('click', async () => {
@@ -1459,6 +1573,7 @@
                 document.getElementById('sp-end').value = endVal;
                 tpModal.classList.remove('open');
                 renderCalendar();
+                await refreshSlotItemAvailability('space');
             });
         }
 
@@ -1624,8 +1739,19 @@
             const endTime = document.getElementById('sp-end').value;
             const purpose = document.getElementById('sp-purpose').value.trim();
 
+            const overItems = [];
+            document.querySelectorAll('.sp-item-qty').forEach(inp => {
+                if (!validateSingleItemInput(inp)) {
+                    const name = inp.closest('.ed-item-row')?.querySelector('strong')?.textContent || '器材';
+                    overItems.push(`${name}（此時段僅剩 ${inp.dataset.remaining} 件）`);
+                }
+            });
+            if (overItems.length > 0) {
+                await EditorialUI.alert(`以下項目超過此時段剩餘庫存，請調整數量：\n• ${overItems.join('\n• ')}`, '庫存不足提醒');
+                return;
+            }
+
             const items = [];
-            // 空間借用預設帶入 1 把教室鑰匙
             const fixedKeyRow = document.getElementById('sp-fixed-key-row');
             if (fixedKeyRow && fixedKeyRow.dataset.keyItemId) {
                 items.push({ item_id: parseInt(fixedKeyRow.dataset.keyItemId, 10), quantity: 1 });
@@ -1653,6 +1779,7 @@
                 await EditorialUI.alert(res.message, '空間借用申請已送出');
                 document.getElementById('sp-purpose').value = '';
                 document.querySelectorAll('.sp-item-qty').forEach(inp => inp.value = 0);
+                await refreshSlotItemAvailability('space');
                 await fetchMonthAvailability();
                 await loadBookings();
             } catch (err) {
@@ -1666,6 +1793,18 @@
             const startTime = document.getElementById('eq-start').value;
             const endTime = document.getElementById('eq-end').value;
             const purpose = document.getElementById('eq-purpose').value.trim();
+
+            const overItems = [];
+            document.querySelectorAll('.eq-item-qty').forEach(inp => {
+                if (!validateSingleItemInput(inp)) {
+                    const name = inp.closest('.ed-item-row')?.querySelector('strong')?.textContent || '器材';
+                    overItems.push(`${name}（此時段僅剩 ${inp.dataset.remaining} 件）`);
+                }
+            });
+            if (overItems.length > 0) {
+                await EditorialUI.alert(`以下項目超過此時段剩餘庫存，請調整數量：\n• ${overItems.join('\n• ')}`, '庫存不足提醒');
+                return;
+            }
 
             const items = [];
             document.querySelectorAll('.eq-item-qty').forEach(inp => {
@@ -1695,6 +1834,7 @@
                 await EditorialUI.alert(res.message, '器材借用申請已送出');
                 document.getElementById('eq-purpose').value = '';
                 document.querySelectorAll('.eq-item-qty').forEach(inp => inp.value = 0);
+                await refreshSlotItemAvailability('equip');
                 await loadBookings();
             } catch (err) {
                 await EditorialUI.alert(err.message, '無法送出器材借用申請');
@@ -1784,7 +1924,6 @@
                     ? b.items.map(i => `${EditorialUI.escapeHtml(i.name)} ×${i.quantity}`).join('、')
                     : (b.room_id ? '教室鑰匙 ×1' : '無隨借物品');
 
-                // 領出與歸還時間戳記軌跡列
                 let handoverTimeHtml = '';
                 if (b.borrowed_at || b.returned_at) {
                     const parts = [];
@@ -1883,7 +2022,7 @@
                 if (!ok) return;
             } else {
                 const reason = await EditorialUI.prompt(
-                    `請輸入退回借用申請 #${id} 的原因（將顯示給申請人）：`,
+                    `請輸入退回借用申請 #${id} 的原因：`,
                     '退件原因填寫',
                     '例如：該時段教室另有系辦會議使用，請改約其他時段'
                 );
@@ -1906,7 +2045,6 @@
             }
         }
 
-        /* 登記領出 / 登記歸還：單次確認提示窗並記錄時間戳記 */
         async function confirmAndSetHandover(id, handover_status) {
             const bk = allBookings.find(item => item.id === id);
             const targetDesc = bk

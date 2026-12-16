@@ -227,20 +227,31 @@
         }
 
         async function changeUserStatus(id, status) {
-            const label = status === 'approved' ? '核准通過（允許登入使用）' : '退件停用（禁止登入）';
-            const ok = await EditorialUI.confirm(`確定要將帳號 #${id} 設為「${label}」嗎？`, '帳號審核確認');
-            if (!ok) return;
-            try {
-                const res = await EditorialUI.apiFetch(`/api/admin/users/${id}/status`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ status })
-                });
-                await EditorialUI.alert(res.message, '審核完成');
-                await loadUsers();
-            } catch (err) {
-                await EditorialUI.alert(err.message, '操作失敗');
-            }
-        }
+    let adminComment = '';
+    if (status === 'rejected') {
+        const reason = await EditorialUI.prompt(
+            `請輸入退件或停用帳號 #${id} 的原因（該使用者下次登入時會看到此說明）：`,
+            '退件／停用原因',
+            '例如：非本院師生、學號或信箱資訊不符…'
+        );
+        if (reason === null) return;
+        adminComment = reason.trim();
+    } else {
+        const ok = await EditorialUI.confirm(`確定要將帳號 #${id} 設為「核准通過（允許登入使用）」嗎？`, '帳號審核確認');
+        if (!ok) return;
+    }
+
+    try {
+        const res = await EditorialUI.apiFetch(`/api/admin/users/${id}/status`, {
+            method: 'PUT',
+            body: JSON.stringify({ status, admin_comment: adminComment })
+        });
+        await EditorialUI.alert(res.message, '審核完成');
+        await loadUsers();
+    } catch (err) {
+        await EditorialUI.alert(err.message, '操作失敗');
+    }
+}
 
         async function changeUserRole(id, roleIdStr) {
             const roleId = parseInt(roleIdStr, 10);

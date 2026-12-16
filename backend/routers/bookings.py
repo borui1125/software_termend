@@ -126,7 +126,124 @@ def get_booking_resources():
 
 
 # ==========================================
+<<<<<<< Updated upstream
 # 1-1. 管理員專屬：查詢借用物品即時庫存與教室鑰匙領出／待領狀態
+=======
+# 2. 查詢單日教室佔用狀況（整合借用單 + 正式排課）
+# ==========================================
+@bookings_bp.route("/api/bookings/availability", methods=["GET"])
+def get_room_availability():
+    date_str = request.args.get("date")
+    room_id = request.args.get("room_id")
+
+    if not date_str or not room_id:
+        return jsonify({"occupied": []})
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        occupied = []
+
+        # (A) 該日已申請或已核准的空間借用
+        cur.execute(
+            """
+            SELECT b.start_time, b.end_time, b.purpose, b.status, u.username
+            FROM bookings b
+            JOIN users u ON b.user_id = u.id
+            WHERE b.room_id = %s
+              AND b.booking_date = %s
+              AND LOWER(b.status) IN ('pending', 'approved')
+            ORDER BY b.start_time ASC
+            """,
+            (int(room_id), date_str),
+        )
+        for r in cur.fetchall():
+            st = "已核准" if (r[3] or "").lower() == "approved" else "審核中"
+            occupied.append({
+                "start_time": _fmt_time(r[0]),
+                "end_time": _fmt_time(r[1]),
+                "title": f"[{st}] {r[2] or '空間借用'}（{r[4]}）",
+            })
+
+        # (B) 【跨模組整合】該日排課模組已排定的正式課程
+        cur.execute(
+            """
+            SELECT c.start_time, c.end_time, c.course_name, u.username
+            FROM courses c
+            JOIN users u ON c.teacher_id = u.id
+            WHERE c.room_id = %s
+              AND c.course_date = %s
+              AND c.status = 'scheduled'
+            ORDER BY c.start_time ASC
+            """,
+            (int(room_id), date_str),
+        )
+        for c in cur.fetchall():
+            occupied.append({
+                "start_time": _fmt_time(c[0]),
+                "end_time": _fmt_time(c[1]),
+                "title": f"[正式課程] {c[2]}（{c[3]} 老師）",
+            })
+
+        occupied.sort(key=lambda x: x["start_time"])
+        return jsonify({"occupied": occupied})
+    finally:
+        cur.close()
+        conn.close()
+
+# ==========================================
+# 2-1. 查詢指定日期與時段各器材的即時剩餘庫存
+# ==========================================
+@bookings_bp.route("/api/bookings/items-availability", methods=["GET"])
+def get_items_availability():
+    date_str = (request.args.get("date") or "").strip()
+    start_time = (request.args.get("start_time") or "").strip()[:5]
+    end_time = (request.args.get("end_time") or "").strip()[:5]
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id, name, total_quantity FROM items ORDER BY id ASC")
+        raw_items = cur.fetchall()
+
+        has_valid_range = bool(date_str and start_time and end_time and start_time < end_time)
+        availability = {}
+
+        for item_id, name, total_qty in raw_items:
+            total = int(total_qty or 0)
+            occupied = 0
+            if has_valid_range:
+                cur.execute(
+                    """
+                    SELECT COALESCE(SUM(bi.quantity), 0)
+                    FROM booking_items bi
+                    JOIN bookings b ON bi.booking_id = b.id
+                    WHERE bi.item_id = %s
+                      AND b.booking_date = %s
+                      AND LOWER(b.status) IN ('pending', 'approved')
+                      AND COALESCE(b.handover_status, 'none') != 'returned'
+                      AND (b.start_time < %s AND b.end_time > %s)
+                    """,
+                    (item_id, date_str, end_time, start_time),
+                )
+                occupied = int(cur.fetchone()[0] or 0)
+
+            remaining = max(0, total - occupied)
+            availability[str(item_id)] = {
+                "total": total,
+                "occupied": occupied,
+                "remaining": remaining,
+            }
+
+        return jsonify({"availability": availability})
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ==========================================
+# 3. 管理員即時庫存與借出鑰匙看板
+>>>>>>> Stashed changes
 # ==========================================
 @bookings_bp.route("/api/bookings/inventory", methods=["GET"])
 def get_inventory_summary():
