@@ -378,6 +378,27 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* 登入頁維持獨立雙欄卡片版面，隱藏 editorial_ui.js 自動注入的左上漢堡選單 */
+        .ed-nav-wrapper {
+            display: none !important;
+        }
+        /* 確保 body 維持 login.html 的深色漸層背景與置中排版 */
+        body {
+            background: linear-gradient(135deg, #262F34 0%, #1E2528 55%, #101511 100%) !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        /* 隱藏輸入框左側圖示並調整左側文字留白 */
+        .input-icon {
+            display: none !important;
+        }
+        .input-wrapper input,
+        .input-wrapper select {
+            padding-left: 18px !important;
+        }
+    </style>
 </head>
 <body>
 
@@ -596,134 +617,137 @@
         </div>
     </div>
 
-    <footer>管理學院 · 專屬服務入口</footer>
+   <footer>管理學院 · 專屬服務入口</footer>
 
-    <script>
-        const API_BASE = 'http://127.0.0.1:5000/api';
-        const urlParams = new URLSearchParams(window.location.search);
-        const redirectTarget = urlParams.get('redirect');
+<script src="editorial_ui.js"></script>
+<script>
+    const API_BASE = 'http://127.0.0.1:5000/api';
+    const urlParams = new URLSearchParams(window.location.search);
+    const redirectTarget = urlParams.get('redirect');
 
-        const moduleNames = {
-            'searchings.html': '管院空間與設備查詢',
-            'spaces.html': '管院空間與設備查詢',
-            'bookings.html': '空間與物品預約借用',
-            'courses.html': '課程時間與志願排課',
-            'admin_users.html': '帳號與權限管理'
-        };
+    const moduleNames = {
+        'searchings.html': '管院空間與設備查詢',
+        'spaces.html': '管院空間與設備查詢',
+        'bookings.html': '空間與物品預約借用',
+        'courses.html': '課程時間與志願排課',
+        'admin_users.html': '帳號與權限管理'
+    };
 
-        if (redirectTarget && moduleNames[redirectTarget]) {
-            document.getElementById('login-hint').textContent = `請先登入帳號，以進入「${moduleNames[redirectTarget]}」。`;
+    if (redirectTarget && moduleNames[redirectTarget]) {
+        document.getElementById('login-hint').textContent = `請先登入帳號，以進入「${moduleNames[redirectTarget]}」。`;
+    }
+
+    function toggleMode(mode) {
+        const loginSec = document.getElementById('login-section');
+        const regSec = document.getElementById('register-section');
+
+        if (mode === 'register') {
+            loginSec.classList.add('hidden');
+            regSec.classList.remove('hidden');
+        } else {
+            regSec.classList.add('hidden');
+            loginSec.classList.remove('hidden');
         }
+    }
 
-        function toggleMode(mode) {
-            const loginSec = document.getElementById('login-section');
-            const regSec = document.getElementById('register-section');
+    function togglePassword(inputId) {
+        const input = document.getElementById(inputId);
+        input.type = input.type === 'password' ? 'text' : 'password';
+    }
 
-            if (mode === 'register') {
-                loginSec.classList.add('hidden');
-                regSec.classList.remove('hidden');
-            } else {
-                regSec.classList.add('hidden');
-                loginSec.classList.remove('hidden');
+    const loginUserInput = document.getElementById('login-username');
+    const loginPwdInput = document.getElementById('login-password');
+
+    [loginUserInput, loginPwdInput].forEach(input => {
+        input.addEventListener('input', () => input.classList.remove('is-error'));
+    });
+
+    // 1. 登入表單
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginUserInput.classList.remove('is-error');
+        loginPwdInput.classList.remove('is-error');
+
+        const username = loginUserInput.value.trim();
+        const password = loginPwdInput.value;
+
+        try {
+            const res = await fetch(`${API_BASE}/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                const errMsg = data.error || data.message || '帳號或密碼錯誤';
+                await EditorialUI.alert(errMsg, '無法登入系統');
+
+                const isAccountErr = errMsg.includes('帳號') && !errMsg.includes('密碼');
+                if (isAccountErr) {
+                    loginUserInput.classList.add('is-error');
+                    loginUserInput.focus();
+                    loginUserInput.select();
+                } else {
+                    loginPwdInput.classList.add('is-error');
+                    loginPwdInput.value = '';
+                    loginPwdInput.focus();
+                }
+                return;
             }
-        }
 
-        function togglePassword(inputId) {
-            const input = document.getElementById(inputId);
-            input.type = input.type === 'password' ? 'text' : 'password';
-        }
-
-        const loginUserInput = document.getElementById('login-username');
-        const loginPwdInput = document.getElementById('login-password');
-
-        // 重新打字時自動移除紅色錯誤外框
-        [loginUserInput, loginPwdInput].forEach(input => {
-            input.addEventListener('input', () => input.classList.remove('is-error'));
-        });
-
-        // 1. 登入表單
-        document.getElementById('login-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            loginUserInput.classList.remove('is-error');
-            loginPwdInput.classList.remove('is-error');
-
-            const username = loginUserInput.value.trim();
-            const password = loginPwdInput.value;
-
-            try {
-                const res = await fetch(`${API_BASE}/login`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
-                const data = await res.json();
-
-                if (!res.ok) {
-                    const errMsg = data.error || data.message || '帳號或密碼錯誤';
-                    alert(errMsg);
-
-                    // 關閉 alert 視窗後，將游標自動聚焦到對應的錯誤欄位
-                    setTimeout(() => {
-                        const isAccountErr = errMsg.includes('帳號') && !errMsg.includes('密碼');
-                        if (isAccountErr) {
-                            loginUserInput.classList.add('is-error');
-                            loginUserInput.focus();
-                            loginUserInput.select();
-                        } else {
-                            loginPwdInput.classList.add('is-error');
-                            loginPwdInput.value = '';
-                            loginPwdInput.focus();
-                        }
-                    }, 0);
-                    return;
-                }
-
-                if (data.user) {
-                    localStorage.setItem('user', JSON.stringify(data.user));
-                }
-                window.location.href = redirectTarget || 'index.html';
-            } catch (err) {
-                alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。');
-            }
-        });
-
-        // 2. 註冊表單
-        document.getElementById('register-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('reg-username').value.trim();
-            const email = document.getElementById('reg-email').value.trim();
-            const password = document.getElementById('reg-password').value;
-            const role_id = parseInt(document.getElementById('reg-role').value, 10);
-
-            try {
-                const res = await fetch(`${API_BASE}/register`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, email, password, role_id })
-                });
-                const data = await res.json();
-
-                if (!res.ok) {
-                    alert(data.error || data.message || '註冊失敗');
-                    return;
-                }
-
+            if (data.user) {
                 localStorage.removeItem('user');
-                const baseMsg = data.message || '註冊成功！';
-                alert(`${baseMsg}\n請再重新登入一次。`);
-
-                document.getElementById('register-form').reset();
-                loginUserInput.value = username;
-                const hintEl = document.getElementById('login-hint');
-                hintEl.textContent = '註冊成功！請使用新帳號重新登入。';
-                hintEl.style.color = '#2B3A4C';
-                hintEl.style.fontWeight = '600';
-                toggleMode('login');
-                setTimeout(() => loginPwdInput.focus(), 0);
-            } catch (err) {
-                alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。');
+                localStorage.removeItem('currentUser');
+                sessionStorage.setItem('user', JSON.stringify(data.user));
             }
-        });
-    </script>
+            window.location.href = redirectTarget || 'index.html';
+        } catch (err) {
+            await EditorialUI.alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。', '連線異常');
+        }
+    });
+
+    // 2. 註冊表單
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('reg-username').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const role_id = parseInt(document.getElementById('reg-role').value, 10);
+
+        try {
+            const res = await fetch(`${API_BASE}/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password, role_id })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                await EditorialUI.alert(data.error || data.message || '註冊失敗', '註冊未完成');
+                return;
+            }
+
+            sessionStorage.removeItem('user');
+            localStorage.removeItem('user');
+            const baseMsg = data.message || '註冊申請已送出！';
+            await EditorialUI.alert(
+                `${baseMsg}\n核准後即可使用此帳號重新登入。`,
+                '註冊申請已送出'
+            );
+
+            document.getElementById('register-form').reset();
+            loginUserInput.value = username;
+            const hintEl = document.getElementById('login-hint');
+            hintEl.textContent = '申請已送出！待管理員審核通過後即可登入。';
+            hintEl.style.color = '#2B3A4C';
+            hintEl.style.fontWeight = '600';
+            toggleMode('login');
+            setTimeout(() => loginPwdInput.focus(), 0);
+        } catch (err) {
+            await EditorialUI.alert('無法連線至後端伺服器，請確認 Flask 是否已啟動。', '連線異常');
+        }
+    });
+</script>
 </body>
 </html>

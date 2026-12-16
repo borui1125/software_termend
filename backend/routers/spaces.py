@@ -1,49 +1,192 @@
-from flask import Blueprint, jsonify
+import psycopg2
+from flask import Blueprint, jsonify, request
 from db import get_conn
 
 spaces_bp = Blueprint("spaces", __name__)
 
 
+def _require_admin(cur):
+    raw_id = request.headers.get("X-User-Id")
+    if not raw_id or not str(raw_id).isdigit():
+        return None, (jsonify({"error": "請先登入帳號"}), 401)
+
+    cur.execute(
+        """
+        SELECT u.id, u.username, r.name, u.status
+        FROM users u
+        LEFT JOIN roles r ON u.role_id = r.id
+        WHERE u.id = %s
+        """,
+        (int(raw_id),),
+    )
+    row = cur.fetchone()
+    if not row or row[3] != "approved" or (row[2] != "Admin" and row[0] != 1):
+        # 雙重確認角色名稱或 role_id
+        cur.execute("SELECT role_id, status FROM users WHERE id = %s", (int(raw_id),))
+        u_chk = cur.fetchone()
+        if not u_chk or u_chk[1] != "approved" or u_chk[0] != 1:
+            return None, (jsonify({"error": "僅限管理員操作教室資料"}), 403)
+    return {"id": row[0], "username": row[1]}, None
+
+
 @spaces_bp.route("/api/spaces", methods=["GET"])
 def get_spaces():
-    """取得所有管院教室資料（模組一公開查詢、模組二/三下拉選單共用）"""
-    conn = None
-    cursor = None
+    conn = get_conn()
+    cur = conn.cursor()
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
-        cursor.execute(
+        cur.execute(
             """
-            SELECT id, room_code, name, floor, capacity, equipment,
-                   description, panorama_url, floor_plan_image, map_x, map_y
+            SELECT id, room_code, name, department, floor, capacity, equipment, description, panorama_url, is_bookable
             FROM rooms
-            ORDER BY room_code ASC
+            ORDER BY floor ASC, room_code ASC
             """
         )
-        rows = cursor.fetchall()
         rooms = [
             {
                 "id": r[0],
                 "room_code": r[1],
                 "name": r[2],
-                "floor": r[3],
-                "capacity": r[4],
-                "equipment": r[5],
-                "description": r[6],
-                "panorama_url": r[7],
-                "floor_plan_image": r[8],
-                "map_x": float(r[9]) if r[9] is not None else None,
-                "map_y": float(r[10]) if r[10] is not None else None,
+                "department": r[3] or "管理學院",
+                "floor": r[4] or "",
+                "capacity": r[5],
+                "equipment": r[6] or "",
+                "description": r[7] or "",
+                "panorama_url": r[8] or "",
+                "is_bookable": r[9],
             }
-            for r in rows
+            for r in cur.fetchall()
         ]
-        return jsonify({"rooms": rooms}), 200
-    except Exception as e:
-        return jsonify({"message": str(e)}), 500
+        return jsonify({"rooms": rooms})
     finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        cur.close()
+        conn.close()
 
-# TODO (組員 A): 實作 POST /api/spaces (新增教室)、PUT /api/spaces/<id> (修改)、DELETE /api/spaces/<id> (刪除)
+
+@spaces_bp.route("/api/spaces/rooms", methods=["POST"])
+def create_room():
+    data = request.get_json(silent=True) or {}
+    room_code = (data.get("room_code") or "").strip()
+    name = (data.get("name") or "").strip()
+    floor = (data.get("floor") or "").strip()
+    equipment = (data.get("equipment") or "").strip()
+    description = (data.get("description") or "").strip()
+    panorama_url = (data.get("panorama_url") or "").strip()
+
+    raw_cap = data.get("capacity")
+    capacity = int(raw_cap) if raw_cap not in (None, "") else None
+
+    if not room_code or not name or not floor:
+        return jsonify({"error": "教室代碼、教室名稱與所在樓層為必填欄位"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        _, err = _require_admin(cur)
+        if err:
+            return err
+
+        cur.execute(
+            """
+            INSERT INTO rooms (room_code, name, floor, capacity, equipment, description, panorama_url, is_bookable)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)
+            RETURNING id
+            """,
+            (room_code, name, floor, capacity, equipment, description, panorama_url or None),
+        )
+        new_id = cur.fetchone()[0]
+        conn.commit()
+        return jsonify({"message": "教室已成功新增", "id": new_id}), 201
+    except psycopg2.IntegrityError:
+        conn.rollback()
+        return jsonify({"error": f"教室代碼「{room_code}」已存在，請勿重複建立"}), 409
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"新增失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+
+@spaces_bp.route("/api/spaces/rooms/<int:room_id>", methods=["PUT"])
+def update_room(room_id):
+    data = request.get_json(silent=True) or {}
+    room_code = (data.get("room_code") or "").strip()
+    name = (data.get("name") or "").strip()
+    floor = (data.get("floor") or "").strip()
+    equipment = (data.get("equipment") or "").strip()
+    description = (data.get("description") or "").strip()
+    panorama_url = (data.get("panorama_url") or "").strip()
+
+    raw_cap = data.get("capacity")
+    capacity = int(raw_cap) if raw_cap not in (None, "") else None
+
+    if not room_code or not name or not floor:
+        return jsonify({"error": "教室代碼、教室名稱與所在樓層為必填欄位"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        _, err = _require_admin(cur)
+        if err:
+            return err
+
+        cur.execute("SELECT id FROM rooms WHERE id = %s", (room_id,))
+        if not cur.fetchone():
+            return jsonify({"error": "找不到指定教室"}), 404
+
+        cur.execute(
+            """
+            UPDATE rooms
+            SET room_code = %s, name = %s, floor = %s, capacity = %s,
+                equipment = %s, description = %s, panorama_url = %s
+            WHERE id = %s
+            """,
+            (room_code, name, floor, capacity, equipment, description, panorama_url or None, room_id),
+        )
+        conn.commit()
+        return jsonify({"message": "教室資料已更新"})
+    except psycopg2.IntegrityError:
+        conn.rollback()
+        return jsonify({"error": f"教室代碼「{room_code}」與其他教室重複"}), 409
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"更新失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+
+@spaces_bp.route("/api/spaces/rooms/<int:room_id>", methods=["DELETE"])
+def delete_room(room_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        _, err = _require_admin(cur)
+        if err:
+            return err
+
+        cur.execute("SELECT room_code FROM rooms WHERE id = %s", (room_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"error": "找不到指定教室"}), 404
+
+        cur.execute(
+            "SELECT id FROM bookings WHERE room_id = %s AND LOWER(status) IN ('pending', 'approved', 'checked_out', 'checkedout')",
+            (room_id,),
+        )
+        if cur.fetchone():
+            return jsonify({"error": "此教室仍有進行中或待審核的借用單，無法刪除"}), 409
+
+        cur.execute("SELECT id FROM courses WHERE room_id = %s", (room_id,))
+        if cur.fetchone():
+            return jsonify({"error": "此教室尚有排課紀錄，請先調整課程教室後再刪除"}), 409
+
+        cur.execute("DELETE FROM rooms WHERE id = %s", (room_id,))
+        conn.commit()
+        return jsonify({"message": f"教室「{row[0]}」已刪除"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"刪除失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()

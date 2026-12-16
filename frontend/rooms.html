@@ -12,7 +12,6 @@
             margin: 0;
         }
 
-        /* 樓層切換橫幅（與 bookings.html 一致的膠囊切換風格） */
         .ed-floor-nav {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -51,7 +50,6 @@
             box-shadow: 0 4px 12px rgba(30, 41, 59, 0.16);
         }
 
-        /* 平面圖展示卡片 */
         .ed-floorplan-card {
             background-color: #FFFFFF;
             border: 1px solid var(--ed-border);
@@ -116,14 +114,8 @@
             background: #FFFFFF;
         }
 
-        .ed-floorplan-viewport.is-zoomed {
-            cursor: grab;
-        }
-
-        .ed-floorplan-viewport.is-panning {
-            cursor: grabbing;
-            user-select: none;
-        }
+        .ed-floorplan-viewport.is-zoomed { cursor: grab; }
+        .ed-floorplan-viewport.is-panning { cursor: grabbing; user-select: none; }
 
         .ed-floorplan-viewport img {
             max-width: 100%;
@@ -144,7 +136,6 @@
             font-weight: 600;
         }
 
-        /* 教室卡片網格 */
         .ed-rooms-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -205,15 +196,65 @@
             margin-bottom: 18px;
         }
 
-        .ed-room-meta p {
-            margin: 0 0 6px;
-        }
+        .ed-room-meta p { margin: 0 0 6px; }
 
         .ed-room-actions {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
             padding-top: 14px;
+            border-top: 1px solid var(--ed-border);
+        }
+
+        .ed-room-admin-bar {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--ed-border);
+        }
+
+        /* 管理員編輯教室彈窗 */
+        dialog.ed-room-dlg {
+            border: 1px solid var(--ed-border);
+            border-top: 3px solid var(--ed-gold);
+            border-radius: 16px;
+            padding: 0;
+            width: min(480px, 92vw);
+            background: #FFFFFF;
+            color: var(--ed-ink);
+            box-shadow: 0 24px 56px rgba(15, 23, 42, 0.22);
+            margin: auto;
+        }
+
+        dialog.ed-room-dlg::backdrop {
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(3px);
+        }
+
+        .ed-dlg-head {
+            padding: 18px 24px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--ed-border);
+            background: var(--ed-bg-ivory);
+        }
+
+        .ed-dlg-head h2 {
+            font-family: var(--font-serif);
+            font-size: 18.5px;
+            font-weight: 800;
+            color: var(--ed-navy);
+            margin: 0;
+        }
+
+        .ed-dlg-body { padding: 18px 24px 8px; }
+        .ed-dlg-foot {
+            padding: 14px 24px 20px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
             border-top: 1px solid var(--ed-border);
         }
 
@@ -227,12 +268,8 @@
         }
 
         @media (max-width: 720px) {
-            .ed-floor-nav {
-                grid-template-columns: 1fr;
-            }
-            .ed-room-actions {
-                grid-template-columns: 1fr;
-            }
+            .ed-floor-nav { grid-template-columns: 1fr; }
+            .ed-room-actions { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -248,10 +285,12 @@
     <main class="ed-container">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
             <a href="searchings.html" class="ed-btn ed-btn-outline ed-btn-sm">← 返回空間導覽總覽</a>
-            <span id="room-count-badge" style="font-size: 13px; color: var(--ed-ink-muted); font-weight: 600;"></span>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <span id="room-count-badge" style="font-size: 13px; color: var(--ed-ink-muted); font-weight: 600;"></span>
+                <button type="button" id="btn-add-room" class="ed-btn ed-btn-gold ed-btn-sm hidden">＋ 新增教室</button>
+            </div>
         </div>
 
-        <!-- 樓層切換橫幅 -->
         <nav class="ed-floor-nav" aria-label="選擇教室樓層">
             <a class="ed-floor-tab" href="rooms.html?floor=B1" data-floor="B1">地下 1 樓</a>
             <a class="ed-floor-tab" href="rooms.html?floor=1" data-floor="1">1 樓</a>
@@ -261,7 +300,6 @@
             <a class="ed-floor-tab" href="rooms.html?floor=5" data-floor="5">5 樓</a>
         </nav>
 
-        <!-- 樓層平面圖卡片 -->
         <section class="ed-floorplan-card">
             <span class="ed-section-label">ARCHITECTURAL FLOOR PLAN</span>
             <h2 class="ed-heading" id="floorplan-heading" style="font-size: 18px; margin-bottom: 14px;">樓層空間配置平面圖</h2>
@@ -280,13 +318,64 @@
             <p class="ed-floorplan-caption" id="floorplan-caption" hidden>此為教師實驗室區域。</p>
         </section>
 
-        <!-- 教室卡片列表 -->
         <section id="room-list" class="ed-rooms-grid" aria-live="polite">
             <div class="ed-card" style="grid-column: 1 / -1; text-align: center; color: var(--ed-ink-muted);">
                 正在載入教室資料...
             </div>
         </section>
     </main>
+
+    <!-- 管理員：新增 / 編輯教室彈窗 -->
+    <dialog id="room-modal" class="ed-room-dlg">
+        <div class="ed-dlg-head">
+            <h2 id="room-modal-title">新增教室資料</h2>
+            <button type="button" id="room-modal-close" style="border:none;background:none;font-size:22px;cursor:pointer;color:var(--ed-ink-muted);">×</button>
+        </div>
+        <form id="room-form">
+            <div class="ed-dlg-body">
+                <input type="hidden" id="rm-id">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="ed-form-group">
+                        <label class="ed-label" for="rm-code">教室代碼 *</label>
+                        <input id="rm-code" class="ed-input" placeholder="例如：管201" required>
+                    </div>
+                    <div class="ed-form-group">
+                        <label class="ed-label" for="rm-floor">所在樓層 *</label>
+                        <select id="rm-floor" class="ed-select" required>
+                            <option value="B1">B1（地下 1 樓）</option>
+                            <option value="1">1 樓</option>
+                            <option value="2">2 樓</option>
+                            <option value="3">3 樓</option>
+                            <option value="4">4 樓</option>
+                            <option value="5">5 樓</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;">
+                    <div class="ed-form-group">
+                        <label class="ed-label" for="rm-name">教室名稱 *</label>
+                        <input id="rm-name" class="ed-input" placeholder="例如：一般教室 / 演講廳" required>
+                    </div>
+                    <div class="ed-form-group">
+                        <label class="ed-label" for="rm-capacity">容納人數</label>
+                        <input id="rm-capacity" type="number" min="1" class="ed-input" placeholder="60">
+                    </div>
+                </div>
+                <div class="ed-form-group">
+                    <label class="ed-label" for="rm-equipment">教室配備</label>
+                    <input id="rm-equipment" class="ed-input" placeholder="例如：單槍投影機、無線麥克風、空調">
+                </div>
+                <div class="ed-form-group">
+                    <label class="ed-label" for="rm-desc">空間說明</label>
+                    <textarea id="rm-desc" class="ed-textarea" rows="2" placeholder="補充描述（選填）"></textarea>
+                </div>
+            </div>
+            <div class="ed-dlg-foot">
+                <button type="button" id="room-modal-cancel" class="ed-btn ed-btn-outline ed-btn-sm">取消</button>
+                <button type="submit" class="ed-btn ed-btn-primary ed-btn-sm">儲存教室資料</button>
+            </div>
+        </form>
+    </dialog>
 
     <footer class="ed-page-footer">
         國立暨南國際大學管理學院 · 空間與教學整合服務入口
@@ -356,12 +445,7 @@
             setZoom(nextZoom);
         }, { passive: false });
 
-        let isPanning = false;
-        let panStartX = 0;
-        let panStartY = 0;
-        let panStartScrollLeft = 0;
-        let panStartScrollTop = 0;
-
+        let isPanning = false, panStartX = 0, panStartY = 0, panStartScrollLeft = 0, panStartScrollTop = 0;
         floorplanViewport.addEventListener('pointerdown', event => {
             if (event.pointerType !== 'mouse' || event.button !== 0 || currentZoom <= 1) return;
             isPanning = true;
@@ -373,22 +457,17 @@
             floorplanViewport.setPointerCapture(event.pointerId);
             event.preventDefault();
         });
-
         floorplanViewport.addEventListener('pointermove', event => {
             if (!isPanning) return;
             floorplanViewport.scrollLeft = panStartScrollLeft - (event.clientX - panStartX);
             floorplanViewport.scrollTop = panStartScrollTop - (event.clientY - panStartY);
         });
-
         function stopPanning(event) {
             if (!isPanning) return;
             isPanning = false;
             floorplanViewport.classList.remove('is-panning');
-            if (floorplanViewport.hasPointerCapture(event.pointerId)) {
-                floorplanViewport.releasePointerCapture(event.pointerId);
-            }
+            if (floorplanViewport.hasPointerCapture(event.pointerId)) floorplanViewport.releasePointerCapture(event.pointerId);
         }
-
         floorplanViewport.addEventListener('pointerup', stopPanning);
         floorplanViewport.addEventListener('pointercancel', stopPanning);
         setZoom(1);
@@ -400,10 +479,13 @@
             }
         });
 
+        const currentUser = EditorialUI.getUser();
+        const isAdmin = currentUser && (currentUser.role === 'Admin' || currentUser.role_name === 'Admin' || currentUser.role_id === 1);
+        let loadedRooms = [];
+
         async function goBookRoom(roomId) {
-            const user = EditorialUI.getUser();
             const target = `bookings.html?room_id=${encodeURIComponent(roomId)}`;
-            if (user) {
+            if (EditorialUI.getUser()) {
                 window.location.href = target;
                 return;
             }
@@ -411,8 +493,38 @@
                 '預約借用教室需先登入已通過審核的管院帳號。\n\n是否立即前往登入頁面？',
                 '需要登入帳號'
             );
-            if (ok) {
-                window.location.href = `login.html?redirect=${encodeURIComponent(target)}`;
+            if (ok) window.location.href = `login.html?redirect=${encodeURIComponent(target)}`;
+        }
+
+        function openRoomModal(room = null) {
+            const modal = document.getElementById('room-modal');
+            document.getElementById('room-modal-title').textContent = room ? `編輯教室：${room.room_code}` : '新增教室資料';
+            document.getElementById('rm-id').value = room ? room.id : '';
+            document.getElementById('rm-code').value = room ? room.room_code : '';
+            document.getElementById('rm-floor').value = room ? (getRoomFloor(room) || floor) : floor;
+            document.getElementById('rm-name').value = room ? room.name : '';
+            document.getElementById('rm-capacity').value = room && room.capacity != null ? room.capacity : '';
+            document.getElementById('rm-equipment').value = room ? (room.equipment || '') : '';
+            document.getElementById('rm-desc').value = room ? (room.description || '') : '';
+            modal.showModal();
+        }
+
+        function editRoomById(roomId) {
+            const room = loadedRooms.find(r => r.id === roomId);
+            if (room) openRoomModal(room);
+        }
+
+        async function deleteRoomById(roomId) {
+            const room = loadedRooms.find(r => r.id === roomId);
+            if (!room) return;
+            const ok = await EditorialUI.confirm(`確定要刪除教室「${room.room_code} ${room.name}」嗎？`, '刪除教室確認');
+            if (!ok) return;
+            try {
+                const res = await EditorialUI.apiFetch(`/api/spaces/rooms/${roomId}`, { method: 'DELETE' });
+                await EditorialUI.alert(res.message, '刪除完成');
+                await loadRooms();
+            } catch (err) {
+                await EditorialUI.alert(err.message, '刪除失敗');
             }
         }
 
@@ -424,6 +536,7 @@
                 const data = await EditorialUI.apiFetch('/api/spaces');
                 if (!Array.isArray(data.rooms)) throw new Error('教室資料格式錯誤');
 
+                loadedRooms = data.rooms;
                 const rooms = data.rooms
                     .filter(room => getRoomFloor(room) === floor)
                     .sort((a, b) => String(a.room_code || '').localeCompare(String(b.room_code || ''), 'zh-TW', { numeric: true }));
@@ -446,6 +559,14 @@
                     const descHtml = room.description
                         ? `<p style="color: var(--ed-ink-muted);">${EditorialUI.escapeHtml(room.description)}</p>`
                         : '';
+                    const adminBarHtml = isAdmin
+                        ? `
+                            <div class="ed-room-admin-bar">
+                                <button type="button" class="ed-btn ed-btn-gold ed-btn-sm" style="flex:1;" onclick="editRoomById(${room.id})">編輯資料</button>
+                                <button type="button" class="ed-btn ed-btn-danger ed-btn-sm" style="flex:1;" onclick="deleteRoomById(${room.id})">刪除教室</button>
+                            </div>
+                          `
+                        : '';
 
                     return `
                         <article class="ed-room-card">
@@ -461,13 +582,16 @@
                                 </div>
                             </div>
 
-                            <div class="ed-room-actions">
-                                <button type="button" class="ed-btn ed-btn-primary ed-btn-sm" onclick="goBookRoom(${room.id})">
-                                    前往預約借用
-                                </button>
-                                <a class="ed-btn ed-btn-outline ed-btn-sm" href="panorama.html?room_id=${encodeURIComponent(room.id)}">
-                                    查看 360° 環景
-                                </a>
+                            <div>
+                                <div class="ed-room-actions">
+                                    <button type="button" class="ed-btn ed-btn-primary ed-btn-sm" onclick="goBookRoom(${room.id})">
+                                        前往預約借用
+                                    </button>
+                                    <a class="ed-btn ed-btn-outline ed-btn-sm" href="panorama.html?room_id=${encodeURIComponent(room.id)}">
+                                        查看 360° 環景
+                                    </a>
+                                </div>
+                                ${adminBarHtml}
                             </div>
                         </article>
                     `;
@@ -481,7 +605,44 @@
             }
         }
 
-        document.addEventListener('DOMContentLoaded', loadRooms);
+        document.addEventListener('DOMContentLoaded', () => {
+            if (isAdmin) {
+                const addBtn = document.getElementById('btn-add-room');
+                addBtn.classList.remove('hidden');
+                addBtn.addEventListener('click', () => openRoomModal(null));
+            }
+
+            const modal = document.getElementById('room-modal');
+            document.getElementById('room-modal-close').onclick = () => modal.close();
+            document.getElementById('room-modal-cancel').onclick = () => modal.close();
+
+            document.getElementById('room-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id = document.getElementById('rm-id').value;
+                const payload = {
+                    room_code: document.getElementById('rm-code').value.trim(),
+                    floor: document.getElementById('rm-floor').value,
+                    name: document.getElementById('rm-name').value.trim(),
+                    capacity: document.getElementById('rm-capacity').value,
+                    equipment: document.getElementById('rm-equipment').value.trim(),
+                    description: document.getElementById('rm-desc').value.trim()
+                };
+
+                try {
+                    const res = await EditorialUI.apiFetch(
+                        id ? `/api/spaces/rooms/${id}` : '/api/spaces/rooms',
+                        { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) }
+                    );
+                    modal.close();
+                    await EditorialUI.alert(res.message, '儲存成功');
+                    await loadRooms();
+                } catch (err) {
+                    await EditorialUI.alert(err.message, '儲存失敗');
+                }
+            });
+
+            loadRooms();
+        });
     </script>
 </body>
 </html>

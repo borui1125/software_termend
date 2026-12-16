@@ -134,7 +134,7 @@ def login():
     try:
         cur.execute(
             """
-            SELECT u.id, u.username, u.email, u.password, u.role_id, r.name, u.status, u.phone, u.avatar_url
+            SELECT u.id, u.username, u.email, u.password, u.role_id, r.name, u.status, u.phone, u.avatar_url, u.admin_comment
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
             WHERE LOWER(u.username) = LOWER(%s) OR LOWER(u.email) = LOWER(%s)
@@ -154,8 +154,9 @@ def login():
             }), 403
 
         if status == "rejected":
+            reason_text = f"\n退件／停用原因：{row[9]}" if row[9] else ""
             return jsonify({
-                "error": "您的帳號申請未通過管理員審核，無法登入系統。如有疑問請洽管理學院辦公室。",
+                "error": f"您的帳號申請未通過管理員審核或已被停用，無法登入系統。{reason_text}\n如有疑問請洽管理學院辦公室。",
                 "status": "rejected",
             }), 403
 
@@ -176,7 +177,6 @@ def login():
     finally:
         cur.close()
         conn.close()
-
 
 # ==========================================
 # 3. 取得 / 更新個人資料（profile.html）
@@ -285,7 +285,7 @@ def admin_list_users():
 
         cur.execute(
             """
-            SELECT u.id, u.username, u.email, u.phone, u.role_id, r.name, u.status, u.created_at
+            SELECT u.id, u.username, u.email, u.phone, u.role_id, r.name, u.status, u.created_at,u.admin_comment
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.id
             ORDER BY
@@ -304,6 +304,7 @@ def admin_list_users():
                 "role": row[5] or ROLE_MAP.get(row[4], "User"),
                 "status": row[6],
                 "created_at": row[7].strftime("%Y-%m-%d %H:%M") if row[7] else "",
+                "admin_comment": row[8] or "",
             })
         return jsonify(users)
     finally:
@@ -315,6 +316,7 @@ def admin_list_users():
 def admin_update_user_status(target_id):
     data = request.get_json(silent=True) or {}
     new_status = (data.get("status") or "").strip()
+    admin_comment = (data.get("admin_comment") or "").strip()
     if new_status not in ("approved", "rejected", "pending"):
         return jsonify({"error": "無效的審核狀態"}), 400
 
@@ -328,7 +330,8 @@ def admin_update_user_status(target_id):
         if admin_user["id"] == target_id and new_status != "approved":
             return jsonify({"error": "無法停用目前正在登入的管理員帳號"}), 400
 
-        cur.execute("UPDATE users SET status = %s WHERE id = %s RETURNING username", (new_status, target_id))
+        comment_to_save = admin_comment if new_status == "rejected" else None
+        cur.execute("UPDATE users SET status = %s , admin_comment = %s WHERE id = %s RETURNING username", (new_status, comment_to_save, target_id))
         updated = cur.fetchone()
         if not updated:
             return jsonify({"error": "找不到該使用者"}), 404
