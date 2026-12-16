@@ -7,9 +7,32 @@
         ? ''
         : 'http://127.0.0.1:5000';
 
+    function setUser(userObj) {
+        localStorage.removeItem('user');
+        localStorage.removeItem('currentUser');
+        if (userObj) {
+            sessionStorage.setItem('user', JSON.stringify(userObj));
+        } else {
+            sessionStorage.removeItem('user');
+            sessionStorage.removeItem('currentUser');
+        }
+    }
+
     function getUser() {
         try {
-            const raw = localStorage.getItem('user') || localStorage.getItem('currentUser');
+            // 優先讀取分頁層級的 sessionStorage（關閉視窗即自動登出）
+            let raw = sessionStorage.getItem('user') || sessionStorage.getItem('currentUser');
+
+            // 相容處理：若 login.html 或 profile.html 寫入 localStorage，自動轉移至 sessionStorage 並清除永久儲存
+            if (!raw) {
+                const legacyRaw = localStorage.getItem('user') || localStorage.getItem('currentUser');
+                if (legacyRaw) {
+                    sessionStorage.setItem('user', legacyRaw);
+                    localStorage.removeItem('user');
+                    localStorage.removeItem('currentUser');
+                    raw = legacyRaw;
+                }
+            }
             return raw ? JSON.parse(raw) : null;
         } catch (e) {
             return null;
@@ -17,6 +40,8 @@
     }
 
     function logout() {
+        sessionStorage.removeItem('user');
+        sessionStorage.removeItem('currentUser');
         localStorage.removeItem('user');
         localStorage.removeItem('currentUser');
         window.location.href = 'login.html';
@@ -448,7 +473,7 @@
                 if (!getUser()) {
                     e.preventDefault();
                     const go = await showConfirm(
-                        '此功能需登入已通過審核的管院帳號方可使用。\\n\\n是否立即前往登入頁面？',
+                        '此功能需登入已通過審核的管院帳號方可使用。\n\n是否立即前往登入頁面？',
                         '需要登入帳號'
                     );
                     if (go) {
@@ -518,8 +543,32 @@
             .replace(/"/g, '&quot;');
     }
 
+    function setupIdleLogout() {
+        const IDLE_LIMIT_MS = 30 * 60 * 1000;
+        let idleTimer = null;
+
+        function resetTimer() {
+            clearTimeout(idleTimer);
+            if (!getUser()) return;
+            idleTimer = setTimeout(async () => {
+                sessionStorage.removeItem('user');
+                sessionStorage.removeItem('currentUser');
+                localStorage.removeItem('user');
+                localStorage.removeItem('currentUser');
+                await showAlert('因超過 30 分鐘未操作，系統已自動登出以保護您的帳號安全。', '閒置自動登出');
+                window.location.href = 'login.html';
+            }, IDLE_LIMIT_MS);
+        }
+
+        ['click', 'mousemove', 'keydown', 'scroll', 'touchstart'].forEach((evt) => {
+            window.addEventListener(evt, resetTimer, { passive: true });
+        });
+        resetTimer();
+    }
+
     window.EditorialUI = {
         API_BASE,
+        setUser,
         getUser,
         logout,
         alert: showAlert,
@@ -535,9 +584,11 @@
         document.addEventListener('DOMContentLoaded', () => {
             renderNavigationDrawer();
             renderHeaderAuth();
+            setupIdleLogout();
         });
     } else {
         renderNavigationDrawer();
         renderHeaderAuth();
+        setupIdleLogout();
     }
 })();

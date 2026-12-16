@@ -154,8 +154,9 @@
                 });
 
                 currentUser.email = email;
-                currentUser.phone = phone;
-                localStorage.setItem('user', JSON.stringify(currentUser));
+currentUser.phone = phone;
+EditorialUI.setUser(currentUser);
+EditorialUI.renderHeaderAuth();
                 document.getElementById('card-email').textContent = email;
                 document.getElementById('prof-password').value = '';
                 document.getElementById('prof-password-confirm').value = '';

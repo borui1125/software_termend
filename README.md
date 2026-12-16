@@ -1,4 +1,4 @@
-# 第15組 管院小幫手
+# 第15組 管理學院空間與教學平台Spatial & Academic Portal
 組員:許耘芯、卓柏睿、余采霏
 
 管理學院服務平台，包含空間查詢、場地與物品借用、課程排課及帳號管理。
@@ -15,7 +15,7 @@
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   python backend\app.py
+   ..\venv\Scripts\python.exe app.py
    ```
 ![啟動後端](image/a.png)
 
@@ -40,16 +40,20 @@ python -m http.server 5500 --directory frontend
 | --- | --- |
 | `index.html` | 首頁；登入後選擇功能模組 |
 | `login.html` | 登入或註冊帳號 |
-| `searchings.html` | 瀏覽空間資訊與借用前須知 |
+| `searchings.html` | 空間導覽總覽；查看借用前須知、選擇樓層或開啟 360 度環景 |
+| `rooms.html?floor=<樓層>` | 查看指定樓層的平面圖與教室資訊；樓層參數可使用 `B1`、`1` 至 `5`，例如 `rooms.html?floor=5` |
+| `panorama.html` | 瀏覽 360 度環景；可從特定教室連結開啟該空間環景 |
 | `bookings.html` | 申請教室／物品借用及查看借用狀況 |
 | `courses.html` | 查詢與管理課程排程 |
+| `profile.html` | 查看及編輯個人資料、變更密碼 |
 | `admin_users.html` | 管理帳號與角色（管理員使用） |
-<img width="300" height="361" alt="b" src="https://github.com/user-attachments/assets/3f5644d9-8ba3-41da-9fc3-099c2e047199" />
-<img width="300" height="356" alt="f" src="https://github.com/user-attachments/assets/cf279823-1d3b-481c-a3a0-bdf81c8a6985" />
-<img width="300" height="353" alt="c" src="https://github.com/user-attachments/assets/9e09dc4d-795e-4ebd-b286-c09cea6c9250" />
-<img width="300" height="341" alt="d" src="https://github.com/user-attachments/assets/2ac7750d-4c2d-4129-bf40-529af23d22f8" />
-<img width="300" height="347" alt="e" src="https://github.com/user-attachments/assets/2620578c-290e-4c15-8ca8-de6f7bbf31f1" />
-<img width="300" height="347" alt="螢幕擷取畫面 2026-12-12 232421" src="https://github.com/user-attachments/assets/3968056a-e060-475c-8349-6a1b730dd26c" />
+<img width="350" height="297" alt="ccc" src="https://github.com/user-attachments/assets/0022c4f5-91d9-4008-b66f-3100d7cdbce6" />
+<img width="350" height="290" alt="ddd" src="https://github.com/user-attachments/assets/f05cbebd-88ee-4507-92e6-0dfcd9a143d3" />
+<img width="350" height="292" alt="aaa" src="https://github.com/user-attachments/assets/d2af821b-6df4-4291-9a17-eeffa1bf30b3" />
+<img width="350" height="285" alt="bbb" src="https://github.com/user-attachments/assets/a75a7e5d-19c1-4f32-b681-1fedd6787b78" />
+<img width="350" height="287" alt="eee" src="https://github.com/user-attachments/assets/63928b43-5257-49aa-8622-33e257006dbb" />
+
+
 
 ## 3.SQL 匯入與匯出
 
@@ -74,4 +78,4 @@ Format：Plain
 Filename：例如 database_init.sql，按下Backup，完成後就會產生database_init.sql。
 
 ## 4.組員分工
-112213077卓柏睿 |
+112213077卓柏睿 | 模組1+登入系統+css樣板

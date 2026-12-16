@@ -143,6 +143,28 @@
             cursor: pointer;
         }
 
+        .filters .teacher-search {
+            padding: 8px 14px;
+            width: 170px;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: 999px;
+            background: #FFFFFF;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--ed-navy);
+            font-family: inherit;
+        }
+
+        .filters .teacher-search::placeholder {
+            color: var(--ed-ink-muted);
+            font-weight: 400;
+        }
+
+        .filters .teacher-search:focus {
+            outline: 2px solid var(--ed-navy);
+            outline-offset: 1px;
+        }
+
         .seg {
             display: inline-flex;
             border: 1px solid var(--ed-border-strong);
@@ -217,6 +239,66 @@
             background: var(--ed-bg-ivory);
             border: 1px solid var(--ed-border);
             border-radius: 999px;
+        }
+
+        .lg-item {
+            cursor: help;
+            padding: 1px 6px;
+            margin: 0 -6px;
+            border-radius: 6px;
+        }
+
+        .lg-item:hover,
+        .lg-item:focus-visible {
+            background: #E9EDF3;
+            outline: none;
+        }
+
+        /* 圖例的課程預覽卡片 */
+        .lg-tip {
+            position: fixed;
+            display: none;
+            z-index: 3000;
+            width: 270px;
+            padding: 14px 16px;
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: var(--radius-sm);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--ed-ink);
+            pointer-events: none;
+        }
+
+        .lg-tip.show {
+            display: block;
+        }
+
+        .lg-tip .tip-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ed-navy);
+            margin-bottom: 8px;
+            padding-left: 10px;
+            border-left: 5px solid var(--ed-navy);
+        }
+
+        .lg-tip .tip-row {
+            display: flex;
+            gap: 10px;
+            padding: 3px 0;
+        }
+
+        .lg-tip .tip-row > span:first-child {
+            flex: 0 0 58px;
+            color: var(--ed-ink-muted);
+        }
+
+        .lg-tip .tip-warn {
+            margin-top: 6px;
+            color: #993B3B;
+            font-weight: 600;
         }
 
         .lg-group b {
@@ -502,6 +584,11 @@
             text-overflow: ellipsis;
             color: inherit;
             opacity: 0.92;
+        }
+
+        .ev-who {
+            font-weight: 400;
+            opacity: 0.85;
         }
 
         .ev-line {
@@ -869,7 +956,9 @@
 
         <div class="filters">
             <select id="flt-room"><option value="">全部教室</option></select>
-            <select id="flt-teacher" class="hidden"><option value="">全部老師</option></select>
+            <input type="search" id="flt-teacher-q" class="teacher-search" list="teacher-list"
+                   placeholder="搜尋老師" title="輸入老師名字，只看他開的課" autocomplete="off" aria-label="搜尋老師">
+            <datalist id="teacher-list"></datalist>
             <div class="seg" id="flt-status">
                 <button data-v="" class="on">全部</button>
                 <button data-v="scheduled">已排定</button>
@@ -998,6 +1087,7 @@
         <div class="dlg-foot"></div>
     </dialog>
 
+    <div class="lg-tip" id="lg-tip" role="tooltip"></div>
     <div id="toast"></div>
 
     <script src="editorial_ui.js"></script>
@@ -1022,7 +1112,7 @@
         let selectedIds = new Set(), followKeys = new Set(), myCourses = [], myPairs = [], myClash = new Map();
         const fkey = c => `${c.course_name}|${c.teacher_id}`;
         const isMine = c => selectedIds.has(c.id) || followKeys.has(fkey(c));
-        const filter = { room: "", teacher: "", status: "", mine: false };
+        const filter = { room: "", teacherQ: "", status: "", mine: false };
         const isBad = c => isStudent ? myClash.has(c.id)
             : isAdmin ? conflictIds.has(c.id)
             : (c.teacher_id === myId && conflictIds.has(c.id));
@@ -1076,7 +1166,6 @@
             if (canEdit) ["btn-new", "btn-rec", "btn-schedule-all"].forEach(id => $(id).classList.remove("hidden"));
             if (isAdmin) {
                 document.querySelectorAll(".admin-only").forEach(e => e.classList.remove("hidden"));
-                $("flt-teacher").classList.remove("hidden");
                 $("tab-conf").classList.remove("hidden");
                 $("btn-hol").classList.remove("hidden");
             } else if (canEdit) {
@@ -1114,7 +1203,6 @@
                 const t = (await api("/teachers")).teachers;
                 const topts = t.map(x => `<option value="${x.id}">${esc(x.username)}</option>`).join("");
                 $("f-teacher").innerHTML = topts; $("r-teacher").innerHTML = topts;
-                $("flt-teacher").innerHTML = '<option value="">全部老師</option>' + topts;
             }
         }
         async function loadHolidays() {
@@ -1148,7 +1236,7 @@
         function filtered() {
             return allCourses.filter(c =>
                 (!filter.room || c.room_id === +filter.room) &&
-                (!filter.teacher || c.teacher_id === +filter.teacher) &&
+                (!filter.teacherQ || (c.teacher_name || "").toLowerCase().includes(filter.teacherQ)) &&
                 (!filter.status || c.status === filter.status) &&
                 (!filter.mine || (isStudent ? isMine(c) : c.teacher_id === myId)));
         }
@@ -1159,7 +1247,15 @@
         }
 
         /* ---------- 畫面渲染 ---------- */
-        function refresh() { renderNotice(); renderStats(); renderLegend(); renderCalendar(); renderList(); renderConflicts(); renderMine(); }
+        let teacherListSig = "";
+        function renderTeacherList() {
+            const names = [...new Set(allCourses.map(c => c.teacher_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+            const sig = names.join("|");
+            if (sig === teacherListSig) return;
+            teacherListSig = sig;
+            $("teacher-list").innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join("");
+        }
+        function refresh() { renderTeacherList(); renderNotice(); renderStats(); renderLegend(); renderCalendar(); renderList(); renderConflicts(); renderMine(); }
 
         const myConflicts = () => {
             const ids = new Set(allCourses.filter(isOwn).map(c => c.id));
@@ -1206,11 +1302,11 @@
                 });
                 groups = [...byT.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) =>
                     `<span class="lg-group"><b>${esc(g.name)}</b>` +
-                    [...g.courses.entries()].map(([k, n]) => `<span>${box(swatch(courseIdx.get(k) ?? 0).solid)}${esc(n)}</span>`).join("") +
+                    [...g.courses.entries()].map(([k, n]) => `<span class="lg-item" tabindex="0" data-k="${esc(k)}">${box(swatch(courseIdx.get(k) ?? 0).solid)}${esc(n)}</span>`).join("") +
                     `</span>`).join("");
             } else {
                 groups = `<span class="lg-group"><b>我的課</b>` +
-                    [...nameIdx.entries()].map(([n, i]) => `<span>${box(swatch(i).solid)}${esc(n)}</span>`).join("") +
+                    [...nameIdx.entries()].map(([n, i]) => `<span class="lg-item" tabindex="0" data-n="${esc(n)}">${box(swatch(i).solid)}${esc(n)}</span>`).join("") +
                     `</span><span class="lg-group"><span>${box(GREY.tint, "border:1px solid " + GREY.line)}其他老師的課</span></span>`;
             }
             const sample = swatch(0);
@@ -1220,7 +1316,86 @@
             const bad = `<span>${box("#fff", "border:2px solid #993B3B")}時間衝突</span>`;
             const hol = `<span>${box("#F7ECEC", "border:1px solid #E3C4C4")}放假日</span>`;
             const hint = canEdit ? `<span class="hint">${isAdmin ? "（可拖曳任何課程調整時間）" : "（可拖曳自己的課程調整時間）"}</span>` : "";
+            hideLegendTip();
             $("legend").innerHTML = groups + '<span class="sep"></span>' + keys + bad + hol + hint;
+        }
+
+        /* ---------- 圖例課程預覽（滑鼠停駐或鍵盤聚焦時顯示） ---------- */
+        let tipTimer = null;
+        function legendCourses(el) {
+            if (el.dataset.k !== undefined) return allCourses.filter(c => fkey(c) === el.dataset.k);
+            return allCourses.filter(c => isOwn(c) && c.course_name === el.dataset.n);
+        }
+        function legendTipHtml(list, color) {
+            list = [...list].sort((a, b) => (a.course_date + a.start_time).localeCompare(b.course_date + b.start_time));
+            const c0 = list[0], total = list.length;
+            const rooms = [...new Set(list.map(c => c.room_code || "未指定教室"))];
+            const pats = new Map();
+            list.forEach(c => {
+                const d = new Date(c.course_date + "T00:00:00").getDay();
+                const key = `週${WEEK[d]} ${c.start_time}–${c.end_time}`;
+                pats.set(key, { d, key });
+            });
+            const times = [...pats.values()].sort((a, b) => a.d - b.d).map(p => p.key);
+            const today = iso(new Date());
+            const next = list.find(c => c.course_date >= today);
+            const dayOf = c => `${c.course_date}（${WEEK[new Date(c.course_date + "T00:00:00").getDay()]}）${c.start_time}–${c.end_time}`;
+            const bad = list.filter(isBad).length;
+            let status;
+            if (isStudent) {
+                const mine = list.filter(isMine).length;
+                status = mine === 0 ? "尚未選修" : (mine === total ? `已選整門課（${total} 堂）` : `已選 ${mine} / ${total} 堂`);
+            } else {
+                const wish = list.filter(c => c.status === "wish").length;
+                status = wish === 0 ? `已排定（${total} 堂）` : `已排定 ${total - wish} 堂．待排定 ${wish} 堂`;
+            }
+            const row = (k, v) => `<div class="tip-row"><span>${k}</span><span>${v}</span></div>`;
+            return `<div class="tip-title" style="border-left-color:${color}">${esc(c0.course_name)}</div>` +
+                row("老師", esc(c0.teacher_name || "未指定")) +
+                row("教室", esc(rooms.join("、"))) +
+                row("上課時間", times.length > 3 ? esc(times.slice(0, 3).join("、")) + " 等" : esc(times.join("、"))) +
+                row("學期範圍", total === 1 ? esc(c0.course_date) : `${esc(c0.course_date)} ~ ${esc(list[total - 1].course_date)}`) +
+                row("下一堂", next ? esc(dayOf(next)) : "已全部結束") +
+                row("狀態", esc(status)) +
+                (bad ? `<div class="tip-warn">⚠ 有 ${bad} 堂時間衝突</div>` : "");
+        }
+        function showLegendTip(el) {
+            const list = legendCourses(el);
+            if (!list.length) return;
+            const tip = $("lg-tip");
+            const idx = el.dataset.k !== undefined ? courseIdx.get(el.dataset.k) : nameIdx.get(el.dataset.n);
+            tip.innerHTML = legendTipHtml(list, swatch(idx ?? 0).solid);
+            tip.style.visibility = "hidden";
+            tip.classList.add("show");
+            const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+            let left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+            let top = r.bottom + 8;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+            tip.style.left = left + "px";
+            tip.style.top = top + "px";
+            tip.style.visibility = "visible";
+        }
+        function hideLegendTip() {
+            clearTimeout(tipTimer);
+            const tip = $("lg-tip");
+            if (tip) tip.classList.remove("show");
+        }
+        function setupLegendTip() {
+            const lg = $("legend");
+            lg.addEventListener("mouseover", e => {
+                const el = e.target.closest(".lg-item");
+                if (!el || !lg.contains(el)) return;
+                clearTimeout(tipTimer);
+                tipTimer = setTimeout(() => showLegendTip(el), 180);
+            });
+            lg.addEventListener("mouseout", e => {
+                const el = e.target.closest(".lg-item");
+                if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+                hideLegendTip();
+            });
+            lg.addEventListener("focusin", e => { const el = e.target.closest(".lg-item"); if (el) showLegendTip(el); });
+            lg.addEventListener("focusout", hideLegendTip);
+            window.addEventListener("scroll", hideLegendTip, true);
         }
 
         function renderCalendar() {
@@ -1629,10 +1804,10 @@
                     if (c.holiday) return { html: "" };
                     const mark = (isBad(c) ? "⚠ " : "") + (isStudent && isMine(c) ? "✓ " : "");
                     if (arg.view.type === "dayGridMonth")
-                        return { html: `<div class="ev-line">${mark}<b>${esc(c.start_time)}</b> ${esc(c.course_name)}</div>` };
-                    const who = isOwn(c) && !isStudent ? "" : " " + esc(c.teacher_name || "");
+                        return { html: `<div class="ev-line">${mark}<b>${esc(c.start_time)}</b> ${esc(c.course_name)} <span class="ev-who">${esc(c.teacher_name || "")}</span></div>` };
                     return { html: `<div class="ev-title">${mark}${esc(c.course_name)}</div>
-                        <div class="ev-sub">${esc(c.room_code || "未指定教室")}${who}</div>` };
+                        <div class="ev-sub">${esc(c.teacher_name || "未指定老師")}</div>
+                        <div class="ev-sub">${esc(c.room_code || "未指定教室")}</div>` };
                 },
             };
             if (date) opt.initialDate = date;
@@ -1672,7 +1847,10 @@
             $("btn-pick").onclick = togglePick; $("btn-follow").onclick = toggleFollow;
             $("pick-x").onclick = () => $("dlg-pick").close();
             $("flt-room").onchange = e => { filter.room = e.target.value; refresh(); };
-            $("flt-teacher").onchange = e => { filter.teacher = e.target.value; refresh(); };
+            const applyTeacherQ = () => { filter.teacherQ = $("flt-teacher-q").value.trim().toLowerCase(); refresh(); };
+            $("flt-teacher-q").addEventListener("input", e => { if (!e.isComposing) applyTeacherQ(); });
+            $("flt-teacher-q").addEventListener("compositionend", applyTeacherQ);
+            setupLegendTip();
             $("flt-status").querySelectorAll("button").forEach(b => b.onclick = () => setStatusFilter(b.dataset.v));
             $("flt-mine").onclick = e => { filter.mine = !filter.mine; e.target.textContent = filter.mine ? "顯示全部課程" : (isStudent ? "只看我選的課" : "只看我的課"); refresh(); };
 

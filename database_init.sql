@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(20);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_comment TEXT;
 
 -- 預設測試帳號（密碼皆為 123456，預設已通過審核）
 INSERT INTO users (username, email, password, role_id, status)
@@ -208,6 +209,8 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 
 ALTER TABLE bookings ALTER COLUMN room_id DROP NOT NULL;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS borrowed_at TIMESTAMP;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS returned_at TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS booking_items (
     id SERIAL PRIMARY KEY,

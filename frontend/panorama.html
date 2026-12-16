@@ -137,9 +137,9 @@
                         document.getElementById('pano-room-heading').textContent = panoTitle;
 
                         if (room.floor) {
-                            const floorNum = String(room.floor).replace(/[^\d]/g, '');
-                            if (floorNum) {
-                                document.getElementById('back-to-floor-btn').href = `rooms.html?floor=${floorNum}`;
+                            const floorMatch = String(room.floor).trim().toUpperCase().match(/^(B1|[1-5])(?:F|樓|層)?$/);
+                            if (floorMatch) {
+                                document.getElementById('back-to-floor-btn').href = `rooms.html?floor=${floorMatch[1]}`;
                             }
                         }
 
