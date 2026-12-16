@@ -221,6 +221,13 @@ def get_user_profile(target_id):
     conn = get_conn()
     cur = conn.cursor()
     try:
+        operator = get_current_user(cur)
+        if not operator or operator["status"] != "approved":
+            return jsonify({"error": "請先登入已通過審核的帳號"}), 401
+
+        if operator["id"] != target_id and operator["role_id"] != 1:
+            return jsonify({"error": "無權限查看其他使用者的個人資料"}), 403
+
         cur.execute(
             """
             SELECT u.id, u.username, u.email, u.phone, u.avatar_url, u.role_id, r.name, u.status, u.created_at
