@@ -57,7 +57,7 @@ def _format_room_label(room_code, room_name):
 
 
 # ==========================================
-# 1. 取得可借用教室與器材清單（對接 bookings_2.html）
+# 1. 取得可借用教室與器材清單（對接 bookings.html）
 # ==========================================
 @bookings_bp.route("/api/bookings/resources", methods=["GET"])
 def get_booking_resources():
@@ -104,7 +104,7 @@ def get_booking_resources():
         ]
 
         # 預設每間教室皆可隨借非鑰匙類器材（若資料庫有 room_items 關聯表可在此擴充）
-        key_ids = [it["id"] for it in items if  it["is_key"]]
+        key_ids = [it["id"] for it in items if it["is_key"]]
         cur.execute("SELECT room_id, item_id FROM room_items")
         room_item_map = {str(r["id"]): [] for r in rooms}
         for r_id, it_id in cur.fetchall():
@@ -180,6 +180,56 @@ def get_room_availability():
 
         occupied.sort(key=lambda x: x["start_time"])
         return jsonify({"occupied": occupied})
+    finally:
+        cur.close()
+        conn.close()
+
+
+# ==========================================
+# 2-1. 查詢指定日期與時段各器材的即時剩餘庫存
+# ==========================================
+@bookings_bp.route("/api/bookings/items-availability", methods=["GET"])
+def get_items_availability():
+    date_str = (request.args.get("date") or "").strip()
+    start_time = (request.args.get("start_time") or "").strip()[:5]
+    end_time = (request.args.get("end_time") or "").strip()[:5]
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id, name, total_quantity FROM items ORDER BY id ASC")
+        raw_items = cur.fetchall()
+
+        has_valid_range = bool(date_str and start_time and end_time and start_time < end_time)
+        availability = {}
+
+        for item_id, name, total_qty in raw_items:
+            total = int(total_qty or 0)
+            occupied = 0
+            if has_valid_range:
+                cur.execute(
+                    """
+                    SELECT COALESCE(SUM(bi.quantity), 0)
+                    FROM booking_items bi
+                    JOIN bookings b ON bi.booking_id = b.id
+                    WHERE bi.item_id = %s
+                      AND b.booking_date = %s
+                      AND LOWER(b.status) IN ('pending', 'approved')
+                      AND COALESCE(b.handover_status, 'none') != 'returned'
+                      AND (b.start_time < %s AND b.end_time > %s)
+                    """,
+                    (item_id, date_str, end_time, start_time),
+                )
+                occupied = int(cur.fetchone()[0] or 0)
+
+            remaining = max(0, total - occupied)
+            availability[str(item_id)] = {
+                "total": total,
+                "occupied": occupied,
+                "remaining": remaining,
+            }
+
+        return jsonify({"availability": availability})
     finally:
         cur.close()
         conn.close()
@@ -288,7 +338,7 @@ def get_admin_inventory():
 
 
 # ==========================================
-# 4. 查詢借用紀錄列表（直接回傳陣列對接 bookings_2.html）
+# 4. 查詢借用紀錄列表（直接回傳陣列對接 bookings.html）
 # ==========================================
 @bookings_bp.route("/api/bookings", methods=["GET"])
 def get_bookings():
@@ -377,7 +427,7 @@ def get_bookings():
 
 
 # ==========================================
-# 5. 新增空間或器材借用申請（含 24 小時規範＋跨模組課程衝突檢查）
+# 5. 新增空間或器材借用申請（含防呆＋24 小時規範＋跨模組課程衝突檢查）
 # ==========================================
 @bookings_bp.route("/api/bookings", methods=["POST"])
 def create_booking():
@@ -392,6 +442,13 @@ def create_booking():
 
     if not booking_date or not start_time or not end_time or not purpose:
         return jsonify({"error": "請完整填寫借用日期、起訖時間與借用事由"}), 400
+
+    has_valid_item = any(
+        it.get("item_id") and int(it.get("quantity") or 0) > 0
+        for it in items
+    )
+    if room_id is None and not has_valid_item:
+        return jsonify({"error": "請至少選擇一間借用教室，或勾選一項借用器材（數量需大於 0）"}), 400
 
     if start_time >= end_time:
         return jsonify({"error": "結束時間必須晚於開始時間"}), 400
@@ -482,6 +539,7 @@ def create_booking():
                 return jsonify({
                     "error": f"「{item_row[0]}」該時段僅剩 {remaining} 件可借用（館藏總數 {total_qty}，已被預約 {occupied_qty}）"
                 }), 409
+
         cur.execute(
             """
             INSERT INTO bookings (user_id, room_id, booking_date, start_time, end_time, purpose, status, handover_status)
