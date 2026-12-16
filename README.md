@@ -1,22 +1,24 @@
-# 第15組 管理學院空間與教學平台Spatial & Academic Portal
-組員:許耘芯、卓柏睿、余采霏
+# 第15組 管理學院空間與教學平台 Spatial & Academic Portal
+組員：許耘芯、卓柏睿、余采霏
 
 管理學院服務平台，包含空間查詢、場地與物品借用、課程排課及帳號管理。
 
-## 1.啟動後端
+---
 
-需要安裝 Python 和 PostgreSQL。
+## 1. 啟動後端
 
-1. 建立 PostgreSQL 資料庫 `database_init`，並匯入資料（見下方「SQL 匯入與匯出」）。
-2. 複製 `backend/.env.example` 為 `backend/.env`，填入自己的 PostgreSQL 密碼。
-3. 在專案根目錄執行：
+系統需預先安裝 **Python** 與 **PostgreSQL**。
+
+1. **建立資料庫並匯入資料：** 開啟 PostgreSQL 建立資料庫 `database_init`，並匯入專案根目錄下的 `database_init.sql`（詳細步驟見第 3 節）。
+2. **設定資料庫連線密碼：** 複製 `backend/.env.example` 並重新命名為 `backend/.env`，在檔案內填入本機 PostgreSQL 密碼。
+3. **建立虛擬環境並啟動 Flask 後端：** 在專案根目錄開啟終端機（PowerShell），依序執行以下指令：
 
    ```powershell
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ..\venv\Scripts\python.exe app.py
-   ```
+   pip install -r backend/requirements.txt
+   cd backend
+   python app.py
 ![啟動後端](image/a.png)
 
 後端啟動後，API 位於 `http://127.0.0.1:5000`；可開啟 `http://127.0.0.1:5000/api/health` 確認狀態。
@@ -79,3 +81,4 @@ Filename：例如 database_init.sql，按下Backup，完成後就會產生databa
 
 ## 4.組員分工
 112213077卓柏睿 | 模組1+登入系統+css樣板
+113213028許耘芯 | 模組2+帳號審核與退件管理+前後端API串接與防呆驗證+前端UI/UX美化與互動設計+管理員前後端+各部分優化(登入註冊、首頁至其他模組快捷鍵、個人檔案)
