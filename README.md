@@ -61,7 +61,7 @@ python -m http.server 5500 --directory frontend
 
 `database_init.sql` 是資料表建立及初始資料 SQL。建立資料庫後，在專案根目錄執行：
 
-## 3.1.匯出資料庫結構及資料至 SQL 檔：
+## 3.1.匯入資料庫結構及資料至 SQL 檔：
 方法1 powershell:
 
 psql -U postgres -d software_termend -f database_init.sql
