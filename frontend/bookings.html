@@ -1727,11 +1727,21 @@
 
             roomSelect.addEventListener('change', async () => {
                 renderSpaceSubItems();
+                const pickerLabel = document.getElementById('sp-room-picker-label');
+                const pickerItems = document.querySelectorAll('#sp-room-picker-list .ed-room-picker-item');
+
                 if (roomSelect.value) {
                     const roomName = roomSelect.options[roomSelect.selectedIndex].textContent;
+                    if (pickerLabel) pickerLabel.textContent = roomName;
+                    pickerItems.forEach((el, idx) => {
+                        // idx + 1 是因為 <select> 的第 0 項是預設提示文字
+                        el.classList.toggle('is-active', idx + 1 === roomSelect.selectedIndex);
+                    });
                     guideBar.innerHTML = `目前檢視：<strong>${EditorialUI.escapeHtml(roomName)}</strong>（滑鼠移至日期可查看當日佔用時段，點擊日期可設定時間）`;
                     await fetchMonthAvailability();
                 } else {
+                    if (pickerLabel) pickerLabel.textContent = '-- 請選擇教室（選擇後右側日曆顯示佔用狀況） --';
+                    pickerItems.forEach(el => el.classList.remove('is-active'));
                     monthOccupiedCache = {};
                     guideBar.textContent = '請先於左側選擇一間教室；將滑鼠移至日期上可預覽當日佔用時段，點擊日期可直接選擇預約時間。';
                     renderCalendar();
