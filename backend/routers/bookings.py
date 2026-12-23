@@ -66,7 +66,7 @@ def get_booking_resources():
     try:
         cur.execute(
             """
-            SELECT id, room_code, name, department, floor, capacity, equipment
+            SELECT id, room_code, name, department, floor, capacity, equipment, image_url
             FROM rooms
             WHERE is_bookable = TRUE
             ORDER BY floor ASC, room_code ASC
@@ -82,6 +82,7 @@ def get_booking_resources():
                 "floor": r[4] or "",
                 "capacity": r[5] or 0,
                 "equipment": r[6] or "",
+                "image_url": r[7] or None,
             }
             for r in cur.fetchall()
         ]
@@ -741,6 +742,97 @@ def update_booking_handover(booking_id):
     except Exception as e:
         conn.rollback()
         return jsonify({"error": f"更新失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
+        # ==========================================
+# 7. 管理員新增庫存品項
+# ==========================================
+@bookings_bp.route("/api/bookings/inventory", methods=["POST"])
+def create_inventory_item():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    raw_qty = data.get("total_quantity")
+
+    if not name:
+        return jsonify({"error": "請輸入品項名稱"}), 400
+    try:
+        total_quantity = int(raw_qty)
+        if total_quantity < 1:
+            raise ValueError()
+    except (TypeError, ValueError):
+        return jsonify({"error": "館藏總數必須為大於 0 的整數"}), 400
+
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = _get_current_user(cur)
+        if not user or not user["is_admin"]:
+            return jsonify({"error": "僅限管理員新增庫存品項"}), 403
+
+        # 避免重複品項名稱
+        cur.execute("SELECT id FROM items WHERE name = %s", (name,))
+        if cur.fetchone():
+            return jsonify({"error": f"品項「{name}」已存在，請勿重複新增"}), 409
+
+        cur.execute(
+            "INSERT INTO items (name, total_quantity) VALUES (%s, %s) RETURNING id",
+            (name, total_quantity),
+        )
+        new_id = cur.fetchone()[0]
+        if "鑰匙" not in name:
+            cur.execute(
+                """
+                INSERT INTO room_items (room_id, item_id)
+                SELECT id, %s FROM rooms WHERE is_bookable = TRUE
+                """,
+                (new_id,),
+            )
+        conn.commit()
+        return jsonify({"message": f"已新增庫存品項「{name}」（館藏 {total_quantity}）", "id": new_id}), 201
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"新增失敗：{str(e)}"}), 500
+    finally:
+        cur.close()
+        conn.close()
+        # ==========================================
+# 8. 管理員刪除庫存品項
+# ==========================================
+@bookings_bp.route("/api/bookings/inventory/<int:item_id>", methods=["DELETE"])
+def delete_inventory_item(item_id):
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        user = _get_current_user(cur)
+        if not user or not user["is_admin"]:
+            return jsonify({"error": "僅限管理員刪除庫存品項"}), 403
+
+        cur.execute("SELECT name FROM items WHERE id = %s", (item_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({"error": "找不到該庫存品項"}), 404
+
+        item_name = row[0] or ""
+        if "鑰匙" in item_name:
+            return jsonify({"error": "系統預設的「教室鑰匙」不可刪除"}), 400
+
+        # 檢查是否已有借用紀錄（避免破壞外鍵關聯或歷史資料）
+        cur.execute("SELECT COUNT(*) FROM booking_items WHERE item_id = %s", (item_id,))
+        used_count = int(cur.fetchone()[0] or 0)
+        if used_count > 0:
+            return jsonify({
+                "error": f"「{item_name}」已有 {used_count} 筆借用紀錄，為保留歷史資料無法刪除"
+            }), 409
+
+        # 先刪除 room_items 關聯，再刪除 items 本身
+        cur.execute("DELETE FROM room_items WHERE item_id = %s", (item_id,))
+        cur.execute("DELETE FROM items WHERE id = %s", (item_id,))
+        conn.commit()
+        return jsonify({"message": f"已刪除庫存品項「{item_name}」"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": f"刪除失敗：{str(e)}"}), 500
     finally:
         cur.close()
         conn.close()
