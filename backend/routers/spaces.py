@@ -1,5 +1,8 @@
+import os
+import uuid
 import psycopg2
 from flask import Blueprint, jsonify, request
+from werkzeug.utils import secure_filename
 from db import get_conn
 
 spaces_bp = Blueprint("spaces", __name__)
@@ -204,3 +207,47 @@ def delete_room(room_id):
     finally:
         cur.close()
         conn.close()
+    # ==========================================
+# 上傳教室照片（存至專案的 image/rooms/）
+# ==========================================
+ALLOWED_IMAGE_EXTS = {"png", "jpg", "jpeg", "webp", "gif"}
+# 假設 spaces.py 在 backend/ 裡面，先退回上一層 (..)，再進入 frontend/image/rooms
+UPLOAD_ROOMS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "image", "rooms")
+)
+
+
+@spaces_bp.route("/api/spaces/upload-image", methods=["POST"])
+def upload_room_image():
+    conn = get_conn()
+    cur = conn.cursor()
+    try:
+        _, err = _require_admin(cur)
+        if err:
+            return err
+    finally:
+        cur.close()
+        conn.close()
+
+    if "file" not in request.files:
+        return jsonify({"error": "沒有收到圖片檔案"}), 400
+
+    f = request.files["file"]
+    if not f or not f.filename:
+        return jsonify({"error": "請選擇一張圖片"}), 400
+
+    ext = f.filename.rsplit(".", 1)[-1].lower() if "." in f.filename else ""
+    if ext not in ALLOWED_IMAGE_EXTS:
+        return jsonify({"error": "僅支援 png、jpg、jpeg、webp、gif 格式"}), 400
+
+    os.makedirs(UPLOAD_ROOMS_DIR, exist_ok=True)
+    filename = secure_filename(f"room_{uuid.uuid4().hex[:12]}.{ext}")
+    save_path = os.path.join(UPLOAD_ROOMS_DIR, filename)
+    f.save(save_path)
+
+    return jsonify({
+        "message": "照片上傳成功",
+        # 因為 rooms.html 在 frontend/ 裡面，用 image/rooms/檔名 就能直接讀取
+        "image_url": f"../image/rooms/{filename}",
+    })
+   
