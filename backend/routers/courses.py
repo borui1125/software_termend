@@ -1,9 +1,61 @@
 import uuid
-from datetime import datetime, timedelta
+from collections import defaultdict
+from datetime import datetime, time as dtime, timedelta
 from flask import Blueprint, request, jsonify
+from psycopg2.extras import execute_values
 from db import get_conn
 
 courses_bp = Blueprint("courses", __name__)
+
+# 週日曆顯示的時間範圍（前端 slotMinTime / slotMaxTime 也是這兩個值）。
+# 超出這個範圍的課在週日曆上會「看不到」，所以直接在後端擋掉。
+COURSE_DAY_START = dtime(7, 0)
+COURSE_DAY_END = dtime(22, 0)
+
+
+def parse_course_times(start_str, end_str):
+    """解析並驗證上課時間。課程只能在「同一天」內：結束時間必須晚於開始時間。
+
+    回傳 (start_time, end_time, 錯誤訊息)；驗證通過時錯誤訊息為 None。
+    """
+    try:
+        t_start = datetime.strptime((start_str or "").strip()[:5], "%H:%M").time()
+        t_end = datetime.strptime((end_str or "").strip()[:5], "%H:%M").time()
+    except ValueError:
+        return None, None, "日期或時間格式錯誤"
+    if t_end <= t_start:
+        return None, None, "課程不能跨日：結束時間必須晚於開始時間（同一天內）"
+    if t_start < COURSE_DAY_START or t_end > COURSE_DAY_END:
+        return None, None, "上課時間必須在 07:00–22:00 之間"
+    return t_start, t_end, None
+
+
+def holiday_names_by_date(cur, dates):
+    """回傳 {日期: [放假名稱, ...]}，只包含真的是放假日的日期。"""
+    dates = list(set(dates))
+    if not dates:
+        return {}
+    cur.execute("SELECT hdate, name FROM holidays WHERE hdate = ANY(%s) ORDER BY hdate, id", (dates,))
+    out = defaultdict(list)
+    for d, name in cur.fetchall():
+        out[d].append(name)
+    return out
+
+
+def holiday_conflict_response(hmap):
+    """要求前端彈窗確認的回應（HTTP 409）。使用者確認後前端會帶 confirm_holiday: true 重送。"""
+    items = [
+        {"date": d.strftime("%Y-%m-%d"), "names": names}
+        for d, names in sorted(hmap.items())
+    ]
+    label = "、".join(f"{i['date']} {'/'.join(i['names'])}" for i in items[:3])
+    if len(items) > 3:
+        label += f" 等 {len(items)} 天"
+    return jsonify({
+        "code": "holiday",
+        "message": f"{label} 是放假日，確定要在這天排課嗎？",
+        "holidays": items,
+    }), 409
 
 
 def get_verified_user(cur):
@@ -47,13 +99,17 @@ def format_room_label(room_code, room_name):
 
 
 def detect_all_conflicts(cur):
-    """掃描全院所有課程的時間衝突（同教室重疊、同老師衝堂、與已核准空間借用衝突）"""
+    """掃描全院所有課程的時間衝突（同教室重疊、同老師衝堂、與已核准空間借用衝突）
+
+    效能：先依日期分組、依開始時間排序，只比較「同一天且時間有重疊」的課，
+    不再是全部課程兩兩比較（O(n²)）。
+    """
     cur.execute(
         """
         SELECT c.id, c.course_name, c.teacher_id, u.username,
                c.room_id, r.room_code, r.name,
                c.course_date, c.start_time, c.end_time, c.status
-        FROM courses c
+        FROM active_courses c
         JOIN users u ON c.teacher_id = u.id
         LEFT JOIN rooms r ON c.room_id = r.id
         ORDER BY c.course_date ASC, c.start_time ASC, c.id ASC
@@ -62,39 +118,46 @@ def detect_all_conflicts(cur):
     rows = cur.fetchall()
     conflicts = []
 
-    for i in range(len(rows)):
-        for j in range(i + 1, len(rows)):
-            a, b = rows[i], rows[j]
-            if a[7] != b[7]:  # 不同日期
-                continue
-            if not (a[8] < b[9] and b[8] < a[9]):  # 時間未重疊
-                continue
+    by_date = defaultdict(list)
+    for row in rows:
+        by_date[row[7]].append(row)  # rows 已排序，所以每一天內也已依開始時間排序
 
-            date_str = a[7].strftime("%Y-%m-%d")
-            time_str = f"{max(a[8], b[8]).strftime('%H:%M')}–{min(a[9], b[9]).strftime('%H:%M')}"
+    for day_rows in by_date.values():
+        n = len(day_rows)
+        for i in range(n):
+            a = day_rows[i]
+            for j in range(i + 1, n):
+                b = day_rows[j]
+                if b[8] >= a[9]:  # 之後的課都更晚開始，不可能再與 a 重疊
+                    break
+                if not (a[8] < b[9] and b[8] < a[9]):  # 時間未重疊（含異常資料）
+                    continue
 
-            # 1. 同教室衝突
-            if a[4] is not None and a[4] == b[4]:
-                room_label = format_room_label(a[5], a[6])
-                conflicts.append({
-                    "course_ids": [a[0], b[0]],
-                    "description": f"教室衝堂：{a[1]} vs {b[1]}",
-                    "date": date_str,
-                    "time": time_str,
-                    "reason": f"教室「{room_label}」同時段被「{a[1]}」（{a[3]}）與「{b[1]}」（{b[3]}）重複使用",
-                })
+                date_str = a[7].strftime("%Y-%m-%d")
+                time_str = f"{max(a[8], b[8]).strftime('%H:%M')}–{min(a[9], b[9]).strftime('%H:%M')}"
 
-            # 2. 同教師衝堂
-            if a[2] == b[2]:
-                conflicts.append({
-                    "course_ids": [a[0], b[0]],
-                    "description": f"教師衝堂：{a[1]} vs {b[1]}",
-                    "date": date_str,
-                    "time": time_str,
-                    "reason": f"授課教師「{a[3]}」同時段排有「{a[1]}」與「{b[1]}」",
-                })
+                # 1. 同教室衝突
+                if a[4] is not None and a[4] == b[4]:
+                    room_label = format_room_label(a[5], a[6])
+                    conflicts.append({
+                        "course_ids": [a[0], b[0]],
+                        "description": f"教室衝堂：{a[1]} vs {b[1]}",
+                        "date": date_str,
+                        "time": time_str,
+                        "reason": f"教室「{room_label}」同時段被「{a[1]}」（{a[3]}）與「{b[1]}」（{b[3]}）重複使用",
+                    })
 
-    # 3. 檢查課程與已核准空間借用（bookings）衝突
+                # 2. 同教師衝堂
+                if a[2] == b[2]:
+                    conflicts.append({
+                        "course_ids": [a[0], b[0]],
+                        "description": f"教師衝堂：{a[1]} vs {b[1]}",
+                        "date": date_str,
+                        "time": time_str,
+                        "reason": f"授課教師「{a[3]}」同時段排有「{a[1]}」與「{b[1]}」",
+                    })
+
+    # 3. 檢查課程與已核准空間借用（bookings）衝突（以 教室+日期 建索引）
     cur.execute(
         """
         SELECT b.id, b.room_id, b.booking_date, b.start_time, b.end_time, b.purpose
@@ -102,12 +165,14 @@ def detect_all_conflicts(cur):
         WHERE b.status = 'approved'
         """
     )
-    bookings = cur.fetchall()
+    bookings_by_key = defaultdict(list)
+    for bk in cur.fetchall():
+        bookings_by_key[(bk[1], bk[2])].append(bk)
     for c in rows:
         if c[4] is None:
             continue
-        for bk in bookings:
-            if c[4] == bk[1] and c[7] == bk[2] and (c[8] < bk[4] and bk[3] < c[9]):
+        for bk in bookings_by_key.get((c[4], c[7]), ()):
+            if c[8] < bk[4] and bk[3] < c[9]:
                 room_label = format_room_label(c[5], c[6])
                 date_str = c[7].strftime("%Y-%m-%d")
                 time_str = f"{c[8].strftime('%H:%M')}–{c[9].strftime('%H:%M')}"
@@ -203,7 +268,7 @@ def list_courses():
                    c.room_id, r.room_code, r.name AS room_name,
                    c.course_date, c.start_time, c.end_time,
                    c.status, c.series_id
-            FROM courses c
+            FROM active_courses c
             JOIN users u ON c.teacher_id = u.id
             LEFT JOIN rooms r ON c.room_id = r.id
             ORDER BY c.course_date ASC, c.start_time ASC, c.id ASC
@@ -278,28 +343,30 @@ def create_course():
 
         try:
             cdate = datetime.strptime(course_date_str, "%Y-%m-%d").date()
-            t_start = datetime.strptime(start_time_str[:5], "%H:%M").time()
-            t_end = datetime.strptime(end_time_str[:5], "%H:%M").time()
         except ValueError:
             return jsonify({"message": "日期或時間格式錯誤"}), 400
+        t_start, t_end, err = parse_course_times(start_time_str, end_time_str)
+        if err:
+            return jsonify({"message": err}), 400
 
-        if t_end <= t_start:
-            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
+        # 放假日不會自動排課；若真的要在放假日上課，使用者必須明確確認（前端會彈窗）
+        hmap = holiday_names_by_date(cur, [cdate])
+        if hmap and not data.get("confirm_holiday"):
+            return holiday_conflict_response(hmap)
 
         cur.execute(
             """
-            INSERT INTO courses (course_name, teacher_id, room_id, course_date, start_time, end_time, status)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO courses (course_name, teacher_id, room_id, course_date, start_time, end_time, status, holiday_ok)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (course_name, teacher_id, room_id, cdate, start_time_str[:5], end_time_str[:5], status),
+            (course_name, teacher_id, room_id, cdate, t_start, t_end, status, bool(hmap)),
         )
         new_id = cur.fetchone()[0]
         conn.commit()
 
-        # 檢查是否與放假日或現有課程衝突（作為提醒回傳）
-        cur.execute("SELECT name FROM holidays WHERE hdate = %s", (cdate,))
-        hols = [r[0] for r in cur.fetchall()]
+        # 與現有課程衝突（作為提醒回傳）
+        hols = hmap.get(cdate, [])
         all_conf = detect_all_conflicts(cur)
         my_conf = [{"message": x["reason"]} for x in all_conf if new_id in x["course_ids"]]
 
@@ -354,11 +421,13 @@ def update_course(course_id):
         new_teacher = int(data.get("teacher_id")) if (user["is_admin"] and data.get("teacher_id")) else orig[2]
         new_status = data.get("status") if (user["is_admin"] and data.get("status") in ("scheduled", "wish")) else orig[7]
 
-        new_date = datetime.strptime(new_date_str, "%Y-%m-%d").date()
-        t_start = datetime.strptime(new_start, "%H:%M").time()
-        t_end = datetime.strptime(new_end, "%H:%M").time()
-        if t_end <= t_start:
-            return jsonify({"message": "結束時間必須晚於開始時間"}), 400
+        try:
+            new_date = datetime.strptime(new_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            return jsonify({"message": "日期或時間格式錯誤"}), 400
+        t_start, t_end, err = parse_course_times(new_start, new_end)
+        if err:
+            return jsonify({"message": err}), 400
 
         date_delta = new_date - orig[4]
 
@@ -375,23 +444,32 @@ def update_course(course_id):
         else:
             targets = [(orig[0], orig[4])]
 
+        plan = [(tid, new_date if tid == orig[0] else (old_d + date_delta), old_d) for tid, old_d in targets]
+
+        # 只有「被搬到放假日」的課才需要確認；原本就在放假日、這次只是改名稱／教室的不擋
+        moved_to = [d for _, d, old_d in plan if d != old_d]
+        hmap = holiday_names_by_date(cur, moved_to)
+        if hmap and not data.get("confirm_holiday"):
+            return holiday_conflict_response(hmap)
+
         updated_ids = []
         hol_names = []
-        for tid, old_d in targets:
-            target_d = new_date if tid == orig[0] else (old_d + date_delta)
+        all_hmap = holiday_names_by_date(cur, [d for _, d, _ in plan])
+        for tid, target_d, _old in plan:
             cur.execute(
                 """
                 UPDATE courses
                 SET course_name = %s, teacher_id = %s, room_id = %s,
-                    course_date = %s, start_time = %s, end_time = %s, status = %s
+                    course_date = %s, start_time = %s, end_time = %s, status = %s,
+                    holiday_ok = CASE WHEN course_date = %s THEN holiday_ok ELSE %s END
                 WHERE id = %s
                 """,
-                (new_name, new_teacher, new_room, target_d, new_start, new_end, new_status, tid),
+                (new_name, new_teacher, new_room, target_d, t_start, t_end, new_status,
+                 target_d, target_d in hmap, tid),
             )
             updated_ids.append(tid)
-            cur.execute("SELECT name FROM holidays WHERE hdate = %s", (target_d,))
-            for h in cur.fetchall():
-                hol_names.append(f"{target_d.strftime('%m-%d')} {h[0]}")
+            for h in all_hmap.get(target_d, []):
+                hol_names.append(f"{target_d.strftime('%m-%d')} {h}")
 
         conn.commit()
 
@@ -439,39 +517,48 @@ def create_recurring_courses():
         if not course_name or not weekdays or not from_str or not to_str or not start_time_str or not end_time_str:
             return jsonify({"message": "請完整填寫課程名稱、上課星期、起訖日期與時間"}), 400
 
-        d_from = datetime.strptime(from_str, "%Y-%m-%d").date()
-        d_to = datetime.strptime(to_str, "%Y-%m-%d").date()
+        try:
+            d_from = datetime.strptime(from_str, "%Y-%m-%d").date()
+            d_to = datetime.strptime(to_str, "%Y-%m-%d").date()
+            weekdays = {int(w) for w in weekdays}
+        except (ValueError, TypeError):
+            return jsonify({"message": "日期、星期或時間格式錯誤"}), 400
         if d_to < d_from:
             return jsonify({"message": "結束日期不可早於開始日期"}), 400
+        t_start, t_end, err = parse_course_times(start_time_str, end_time_str)
+        if err:
+            return jsonify({"message": err}), 400
 
-        cur.execute("SELECT hdate FROM holidays")
+        # 範圍內的放假日（國定假日＋學校自訂）一律略過
+        cur.execute("SELECT hdate FROM holidays WHERE hdate BETWEEN %s AND %s", (d_from, d_to))
         holiday_dates = {r[0] for r in cur.fetchall()}
 
         series_id = str(uuid.uuid4())
-        created_ids = []
         skipped = []
+        to_create = []
         cur_d = d_from
-        while cur_d <= d_to and len(created_ids) < 200:
-            iso_wd = cur_d.isoweekday()
-            if iso_wd in weekdays:
+        while cur_d <= d_to and len(to_create) < 200:
+            if cur_d.isoweekday() in weekdays:
                 if cur_d in holiday_dates:
                     skipped.append(cur_d.strftime("%Y-%m-%d"))
                 else:
-                    cur.execute(
-                        """
-                        INSERT INTO courses (course_name, teacher_id, room_id, course_date, start_time, end_time, status, series_id)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                        RETURNING id
-                        """,
-                        (course_name, teacher_id, room_id, cur_d, start_time_str, end_time_str, status, series_id),
-                    )
-                    created_ids.append(cur.fetchone()[0])
+                    to_create.append(cur_d)
             cur_d += timedelta(days=1)
 
-        if not created_ids:
-            conn.rollback()
+        if not to_create:
             return jsonify({"message": "所選範圍內無可建立之上課日（可能皆為放假日）"}), 400
 
+        # 一次寫入全部（原本是一堂一個 INSERT）
+        inserted = execute_values(
+            cur,
+            """
+            INSERT INTO courses (course_name, teacher_id, room_id, course_date, start_time, end_time, status, series_id)
+            VALUES %s RETURNING id
+            """,
+            [(course_name, teacher_id, room_id, d, t_start, t_end, status, series_id) for d in to_create],
+            fetch=True,
+        )
+        created_ids = [r[0] for r in inserted]
         conn.commit()
         all_conf = detect_all_conflicts(cur)
         conflict_count = sum(1 for cid in created_ids if any(cid in x["course_ids"] for x in all_conf))
@@ -577,9 +664,9 @@ def schedule_batch():
             return jsonify({"message": "權限不足"}), 403
 
         if user["is_admin"]:
-            cur.execute("SELECT id, course_name FROM courses WHERE status = 'wish'")
+            cur.execute("SELECT id, course_name FROM active_courses WHERE status = 'wish'")
         else:
-            cur.execute("SELECT id, course_name FROM courses WHERE status = 'wish' AND teacher_id = %s", (user["id"],))
+            cur.execute("SELECT id, course_name FROM active_courses WHERE status = 'wish' AND teacher_id = %s", (user["id"],))
         wishes = cur.fetchall()
 
         all_conf = detect_all_conflicts(cur)

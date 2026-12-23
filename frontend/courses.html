@@ -952,6 +952,7 @@
         </div>
 
         <div class="notice hidden" id="notice"></div>
+        <div class="notice hidden" id="notice-bad" style="border-left-color:var(--danger)"></div>
         <div class="stats" id="stats"></div>
 
         <div class="filters">
@@ -994,8 +995,8 @@
             <div class="field"><label for="f-name">課程名稱</label><input id="f-name" placeholder="例如：軟體工程"></div>
             <div class="field"><label for="f-date">日期</label><input id="f-date" type="date"></div>
             <div class="row2">
-                <div class="field"><label for="f-start">開始時間</label><input id="f-start" type="time"></div>
-                <div class="field"><label for="f-end">結束時間</label><input id="f-end" type="time"></div>
+                <div class="field"><label for="f-start">開始時間</label><input id="f-start" type="time" min="07:00" max="22:00"></div>
+                <div class="field"><label for="f-end">結束時間</label><input id="f-end" type="time" min="07:00" max="22:00"></div>
             </div>
             <div class="field"><label for="f-room">希望教室</label><select id="f-room"><option value="">不指定</option></select></div>
             <div class="row2 admin-only hidden">
@@ -1035,8 +1036,8 @@
             <div class="field"><label for="r-name">課程名稱</label><input id="r-name" placeholder="例如：軟體工程"></div>
             <div class="field"><label>每週上課日（可複選）</label><div class="chk-row" id="rec-days"></div></div>
             <div class="row2">
-                <div class="field"><label for="r-start">開始時間</label><input id="r-start" type="time"></div>
-                <div class="field"><label for="r-end">結束時間</label><input id="r-end" type="time"></div>
+                <div class="field"><label for="r-start">開始時間</label><input id="r-start" type="time" min="07:00" max="22:00"></div>
+                <div class="field"><label for="r-end">結束時間</label><input id="r-end" type="time" min="07:00" max="22:00"></div>
             </div>
             <div class="row2">
                 <div class="field"><label for="r-from">從這天起</label><input id="r-from" type="date"></div>
@@ -1071,6 +1072,19 @@
         </div>
     </dialog>
 
+    <!-- 通用確認彈窗（放假日提醒、刪除確認）。
+         用 <dialog> 而不是 EditorialUI.confirm：後者是一般 div，
+         在另一個 modal <dialog> 開著時會被蓋在後面看不到。 -->
+    <dialog id="dlg-confirm">
+        <div class="dlg-head"><h2 id="cf-title">請確認</h2></div>
+        <div class="dlg-body"><p class="scope-text" id="cf-text" style="white-space:pre-line"></p></div>
+        <div class="dlg-foot">
+            <span class="sp"></span>
+            <button class="ed-btn ed-btn-outline ed-btn-sm" id="cf-no">取消</button>
+            <button class="ed-btn ed-btn-gold ed-btn-sm" id="cf-yes">確認</button>
+        </div>
+    </dialog>
+
     <!-- 管理員休假日管理彈窗 -->
     <dialog id="dlg-hol">
         <div class="dlg-head"><h2>休假日管理</h2><button class="dlg-x" id="hol-x" aria-label="關閉">×</button></div>
@@ -1092,7 +1106,8 @@
 
     <script src="editorial_ui.js"></script>
     <script>
-        const API = "http://127.0.0.1:5000/api";
+        // 從後端 (port 5000) 開頁面時用同源路徑，避免每個請求多一次 CORS 預檢（OPTIONS）
+        const API = location.port === "5000" ? "/api" : "http://127.0.0.1:5000/api";
         const me = EditorialUI.getUser();
         if (!me) {
             location.href = "login.html?redirect=courses.html";
@@ -1106,6 +1121,17 @@
         const pad = n => String(n).padStart(2, "0");
         const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
         const WEEK = "日一二三四五六";
+
+        /* ---------- 課程時間規則：只能在同一天、07:00–22:00 內（與後端、週日曆範圍一致） ---------- */
+        const DAY_START = "07:00", DAY_END = "22:00";
+        const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        function timeError(start, end) {
+            if (!start || !end) return "請填寫開始與結束時間";
+            if (end <= start) return "課程不能跨日：結束時間必須晚於開始時間（同一天內）";
+            if (start < DAY_START || end > DAY_END) return `上課時間必須在 ${DAY_START}–${DAY_END} 之間`;
+            return "";
+        }
+        const badRange = c => !!timeError(c.start_time, c.end_time);
 
         let calendar, allCourses = [], conflicts = [], conflictIds = new Set();
         let holidays = [], holMap = new Map();
@@ -1147,8 +1173,40 @@
         async function api(path, opts = {}) {
             const res = await fetch(API + path, { ...opts, headers: { "Content-Type": "application/json", "X-User-Id": String(myId) } });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.message || "操作失敗");
+            if (!res.ok) { const err = new Error(data.message || "操作失敗"); err.code = data.code; err.data = data; throw err; }
             return data;
+        }
+
+        /* 通用確認彈窗：回傳 Promise<boolean> */
+        function askConfirm(title, text, yesText = "確認") {
+            return new Promise(resolve => {
+                const dlg = $("dlg-confirm");
+                let answer = false;
+                $("cf-title").textContent = title;
+                $("cf-text").textContent = text;
+                $("cf-yes").textContent = yesText;
+                $("cf-yes").onclick = () => { answer = true; dlg.close(); };
+                $("cf-no").onclick = () => dlg.close();
+                dlg.onclose = () => resolve(answer);
+                dlg.showModal();
+            });
+        }
+
+        /* 送出請求；若後端回報「這天是放假日」(409)，彈窗讓使用者確認，確認後帶 confirm_holiday 重送 */
+        async function sendWithHoliday(path, method, body) {
+            try {
+                return await api(path, { method, body: JSON.stringify(body) });
+            } catch (e) {
+                if (e.code !== "holiday") throw e;
+                const list = e.data.holidays || [];
+                const lines = list.slice(0, 5).map(h =>
+                    `・${h.date}（週${WEEK[new Date(h.date + "T12:00:00").getDay()]}）${h.names.join("、")}`);
+                if (list.length > 5) lines.push(`…等共 ${list.length} 天`);
+                const ok = await askConfirm("放假日提醒",
+                    lines.join("\n") + "\n\n以上是國定假日／學校放假日，預設不上課。\n這天真的要上課嗎？", "仍要排課");
+                if (!ok) { const c = new Error("已取消"); c.cancelled = true; throw c; }
+                return api(path, { method, body: JSON.stringify({ ...body, confirm_holiday: true }) });
+            }
         }
         function toast(msg, warn = false) {
             const t = $("toast"); t.textContent = msg; t.className = warn ? "warn" : ""; t.style.display = "block";
@@ -1264,7 +1322,18 @@
         const visibleConflicts = () => isAdmin ? conflicts : myConflicts();
         const pendingScope = () => allCourses.filter(c => c.status === "wish" && (isAdmin || isOwn(c)));
 
+        function renderBadRangeNotice() {
+            const box = $("notice-bad"), bad = canEdit ? allCourses.filter(c => badRange(c) && (isAdmin || isOwn(c))) : [];
+            if (!bad.length) { box.classList.add("hidden"); return; }
+            box.classList.remove("hidden");
+            box.innerHTML = `<div class="notice-text"><b>有 ${bad.length} 堂課的時間異常</b>（結束時間不晚於開始時間／跨日，或不在 ${DAY_START}–${DAY_END} 內）——
+                這些課無法正常顯示在週日曆上。請點開修正時間，或刪除。</div>
+                <div class="notice-btns"><button class="ed-btn ed-btn-primary ed-btn-sm" id="nb-open">開啟第一堂</button></div>`;
+            $("nb-open").onclick = () => focusCourse(bad[0].id);
+        }
+
         function renderNotice() {
+            renderBadRangeNotice();
             const box = $("notice"), list = canEdit ? pendingScope() : [];
             if (!list.length) { box.classList.add("hidden"); return; }
             const clash = list.filter(c => conflictIds.has(c.id)).length;
@@ -1398,19 +1467,28 @@
             window.addEventListener("scroll", hideLegendTip, true);
         }
 
-        function renderCalendar() {
-            calendar.removeAllEvents();
-            filtered().forEach(c => {
-                calendar.addEvent({
-                    id: String(c.id), start: `${c.course_date}T${c.start_time}`, end: `${c.course_date}T${c.end_time}`,
+        /* 效能重點：日曆事件改由「函式來源」提供，只產生目前畫面範圍（一週／一個月）內的課。
+           原本是 removeAllEvents() 後對全學期每堂課各呼叫一次 addEvent()，每呼叫一次
+           FullCalendar 就整個重畫一次，1,400 堂課光這段就要 3 秒以上。 */
+        function calendarEvents(info, success) {
+            const from = iso(info.start), to = iso(info.end), out = [];
+            for (const c of filtered()) {
+                if (c.course_date < from || c.course_date >= to) continue;
+                out.push({
+                    id: String(c.id), start: `${c.course_date}T${c.start_time}`,
+                    // 異常資料（結束不晚於開始）不給 end，讓它至少還找得到、點得開修正
+                    end: c.end_time > c.start_time ? `${c.course_date}T${c.end_time}` : null,
                     editable: canMove(c), extendedProps: c,
                 });
-            });
-            holidays.forEach(h => calendar.addEvent({
-                id: "h" + h.id, start: h.date, allDay: true, display: "background", backgroundColor: "#E3C4C4",
-                extendedProps: { holiday: true, name: h.name },
-            }));
+            }
+            for (const h of holidays) {
+                if (h.date < from || h.date >= to) continue;
+                out.push({ id: "h" + h.id, start: h.date, allDay: true, display: "background", backgroundColor: "#E3C4C4",
+                    extendedProps: { holiday: true, name: h.name } });
+            }
+            success(out);
         }
+        function renderCalendar() { if (calendar) calendar.refetchEvents(); }
 
         function paintEvent(arg) {
             const c = arg.event.extendedProps;
@@ -1442,7 +1520,7 @@
             $("body-list").innerHTML = base.length ? base.map(c => `
                 <button class="item" data-id="${c.id}" style="--stripe:${courseStyle(c).sw.line}">
                     <div class="item-title">${esc(c.course_name)}${statusBadge(c)}${c.series_id && canEdit ? '<span class="badge series">每週</span>' : ""}
-                        ${isBad(c) ? '<span class="badge bad">衝突</span>' : ""}${holBadge(c)}${studentBadges(c)}</div>
+                        ${isBad(c) ? '<span class="badge bad">衝突</span>' : ""}${badRange(c) ? '<span class="badge bad">時間異常</span>' : ""}${holBadge(c)}${studentBadges(c)}</div>
                     <div class="item-meta">${esc(c.course_date)}（${WEEK[new Date(c.course_date + "T12:00:00").getDay()]}）${esc(c.start_time)}–${esc(c.end_time)}<br>
                         ${esc(c.room_code || "未指定教室")}${isAdmin || !canEdit ? " " + esc(c.teacher_name || "") : ""}</div>
                 </button>`).join("")
@@ -1527,8 +1605,10 @@
         function refreshFormWarn() {
             const id = +$("f-id").value, lines = [];
             if (id && conflictIds.has(id)) conflicts.filter(x => x.course_ids.includes(id)).forEach(x => lines.push("⚠ " + esc(x.reason)));
+            const te = timeError($("f-start").value, $("f-end").value);
+            if (te) lines.push("⚠ " + esc(te));
             const h = holMap.get($("f-date").value);
-            if (h) lines.push(`📅 這天是「${esc(h.join("、"))}」放假日，確定要在這天排課嗎？`);
+            if (h) lines.push(`📅 這天是「${esc(h.join("、"))}」放假日，儲存時會再請你確認。`);
             $("dlg-warn").style.display = lines.length ? "block" : "none";
             $("dlg-warn").innerHTML = lines.join("<br>");
         }
@@ -1569,13 +1649,15 @@
             const ds = recDates(), keep = ds.filter(d => !holMap.has(d)), skip = ds.filter(d => holMap.has(d));
             const from = $("r-from").value, to = $("r-to").value;
             const tooLong = from && to && (new Date(to) - new Date(from)) / 864e5 > 250;
+            const te = timeError($("r-start").value, $("r-end").value);
             let msg;
-            if (tooLong) msg = "範圍太長，一次最多約 35 週。";
+            if (te) msg = "⚠ " + esc(te);
+            else if (tooLong) msg = "範圍太長，一次最多約 35 週。";
             else if (!ds.length) msg = "選好星期與起訖日期後，這裡會顯示會新增幾堂。";
             else msg = `預計新增 <b>${keep.length}</b> 堂` + (skip.length
                 ? `；自動略過 <b>${skip.length}</b> 個放假日（${skip.slice(0, 4).map(d => d.slice(5) + " " + esc(holMap.get(d)[0])).join("、")}${skip.length > 4 ? "…" : ""}）` : "") + "。";
             $("rec-preview").innerHTML = msg;
-            $("btn-rec-save").disabled = tooLong || !keep.length;
+            $("btn-rec-save").disabled = !!te || tooLong || !keep.length;
         }
         function openRec() {
             if (!$("rec-days").children.length)
@@ -1630,7 +1712,7 @@
         async function delHoliday(id) {
             const h = holidays.find(x => x.id === id);
             if (!h) return;
-            const ok = await EditorialUI.confirm(`確定刪除 ${h.date} ${h.name} 這個放假日嗎？`, "刪除確認");
+            const ok = await askConfirm("刪除確認", `確定刪除 ${h.date} ${h.name} 這個放假日嗎？`, "刪除");
             if (!ok) return;
             try { await api(`/holidays/${id}`, { method: "DELETE" }); await afterHolidayChange(); }
             catch (e) { toast(e.message, true); }
@@ -1694,6 +1776,8 @@
                 start_time: $("f-start").value, end_time: $("f-end").value,
                 room_id: $("f-room").value ? +$("f-room").value : null };
             if (isAdmin) { body.teacher_id = +$("f-teacher").value; body.status = $("f-status").value; }
+            const te = timeError(body.start_time, body.end_time);
+            if (te) { $("dlg-warn").style.display = "block"; $("dlg-warn").textContent = "⚠ " + te; return; }
             const c = id ? allCourses.find(x => x.id === +id) : null;
             if (c) {
                 const changed = body.course_name !== c.course_name || body.course_date !== c.course_date ||
@@ -1706,11 +1790,11 @@
                 }
             }
             try {
-                const res = await api(id ? `/courses/${id}` : "/courses", { method: id ? "PUT" : "POST", body: JSON.stringify(body) });
+                const res = await sendWithHoliday(id ? `/courses/${id}` : "/courses", id ? "PUT" : "POST", body);
                 $("dlg").close();
                 reportResult(res, !id ? "課程已新增" : body.apply ? `已更新這堂與之後共 ${res.updated} 堂` : "課程已更新");
                 await loadAll();
-            } catch (e) { toast(e.message, true); }
+            } catch (e) { if (!e.cancelled) toast(e.message, true); }
         }
         async function del() {
             const id = $("f-id").value, c = allCourses.find(x => x.id === +id);
@@ -1718,7 +1802,7 @@
             const scope = await askScope(c, "刪除");
             if (!scope) return;
             if (!laterSiblings(c).length) {
-                const ok = await EditorialUI.confirm("確定要刪除這門課程嗎？", "刪除確認");
+                const ok = await askConfirm("刪除確認", "確定要刪除這門課程嗎？", "刪除");
                 if (!ok) return;
             }
             try {
@@ -1733,16 +1817,18 @@
                 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
                 e = new Date(s.getTime() + (mins(c.end_time) - mins(c.start_time)) * 60000);
             }
-            if (e.getDate() !== s.getDate()) { info.revert(); toast("課程不能跨日，請調整在同一天內。", true); return; }
+            // 用完整日期比較（原本只比「幾號」）；課程只能在同一天、07:00–22:00 內
+            const err = iso(e) !== iso(s) ? "課程不能跨日，請調整在同一天內。" : timeError(hhmm(s), hhmm(e));
+            if (err) { info.revert(); toast(err, true); return; }
             const scope = await askScope(c, "調整");
             if (!scope) { info.revert(); return; }
-            const body = { course_date: iso(s), start_time: `${pad(s.getHours())}:${pad(s.getMinutes())}`, end_time: `${pad(e.getHours())}:${pad(e.getMinutes())}` };
+            const body = { course_date: iso(s), start_time: hhmm(s), end_time: hhmm(e) };
             if (scope === "following") body.apply = "following";
             try {
-                const res = await api(`/courses/${ev.id}`, { method: "PUT", body: JSON.stringify(body) });
+                const res = await sendWithHoliday(`/courses/${ev.id}`, "PUT", body);
                 reportResult(res, scope === "following" ? `已調整這堂與之後共 ${res.updated} 堂` : "已調整時間");
                 await loadAll();
-            } catch (err) { info.revert(); toast(err.message, true); }
+            } catch (err) { info.revert(); if (!err.cancelled) toast(err.message, true); }
         }
 
         /* ---------- 排定 ---------- */
@@ -1773,7 +1859,7 @@
             const narrow = window.innerWidth < 720;
             const opt = {
                 initialView: view || (narrow ? "listWeek" : "timeGridWeek"), locale: "zh-tw", height: "auto",
-                slotMinTime: "07:00:00", slotMaxTime: "22:00:00", allDaySlot: false, firstDay: 1, nowIndicator: true,
+                slotMinTime: DAY_START + ":00", slotMaxTime: DAY_END + ":00", events: calendarEvents, allDaySlot: false, firstDay: 1, nowIndicator: true,
                 slotDuration: "00:30:00", expandRows: true,
                 slotEventOverlap: false,
                 buttonText: { today: "今天", week: "週", day: "日", month: "月", list: "清單" },
@@ -1782,6 +1868,9 @@
                 moreLinkText: n => `還有 ${n} 堂`,
                 editable: canEdit, eventDrop: onMove, eventResize: onMove,
                 selectable: canEdit, selectMirror: true,
+                // 不允許框選跨日；拖曳／縮放課程也不能跨日或超出 07:00–22:00
+                selectAllow: span => span.allDay ? iso(new Date(span.end.getTime() - 1)) === iso(span.start) : iso(span.end) === iso(span.start),
+                eventAllow: drop => !drop.end || (iso(drop.end) === iso(drop.start) && hhmm(drop.start) >= DAY_START && hhmm(drop.end) <= DAY_END),
                 select: info => {
                     const s = info.start, e = info.end, preset = { date: iso(s) };
                     if (!info.allDay) { preset.start = `${pad(s.getHours())}:${pad(s.getMinutes())}`; preset.end = `${pad(e.getHours())}:${pad(e.getMinutes())}`; }
@@ -1816,7 +1905,7 @@
         }
         function rebuildCalendar() {
             const v = calendar.view.type, d = calendar.getDate();
-            calendar.destroy(); makeCalendar(v, d); renderCalendar();
+            calendar.destroy(); makeCalendar(v, d);
         }
 
         /* ---------- 啟動 ---------- */
@@ -1835,7 +1924,7 @@
             $("btn-save").onclick = save; $("btn-delete").onclick = del;
             $("btn-schedule").onclick = toggleSchedule; $("btn-schedule-all").onclick = scheduleAll;
             $("btn-cancel").onclick = $("dlg-x").onclick = () => $("dlg").close();
-            $("f-date").onchange = refreshFormWarn;
+            $("f-date").onchange = $("f-start").onchange = $("f-end").onchange = refreshFormWarn;
             $("rec-x").onclick = $("btn-rec-cancel").onclick = () => $("dlg-rec").close();
             $("btn-rec-save").onclick = saveRec;
             ["r-from", "r-to", "r-start", "r-end"].forEach(id => $(id).onchange = updateRecPreview);

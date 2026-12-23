@@ -163,7 +163,7 @@ def get_room_availability():
         cur.execute(
             """
             SELECT c.start_time, c.end_time, c.course_name, u.username
-            FROM courses c
+            FROM active_courses c
             JOIN users u ON c.teacher_id = u.id
             WHERE c.room_id = %s
               AND c.course_date = %s
@@ -492,7 +492,7 @@ def create_booking():
             cur.execute(
                 """
                 SELECT c.course_name, c.start_time, c.end_time, u.username
-                FROM courses c
+                FROM active_courses c
                 JOIN users u ON c.teacher_id = u.id
                 WHERE c.room_id = %s
                   AND c.course_date = %s
@@ -643,7 +643,7 @@ def review_booking(booking_id):
 
                 cur.execute(
                     """
-                    SELECT course_name FROM courses
+                    SELECT course_name FROM active_courses
                     WHERE room_id = %s AND course_date = %s AND status = 'scheduled'
                       AND (start_time < %s AND end_time > %s)
                     """,
