@@ -36,7 +36,8 @@ def get_spaces():
     try:
         cur.execute(
             """
-            SELECT id, room_code, name, department, floor, capacity, equipment, description, panorama_url, is_bookable
+            SELECT id, room_code, name, department, floor, capacity, equipment,
+                   description, panorama_url, is_bookable, map_x, map_y, image_url
             FROM rooms
             ORDER BY floor ASC, room_code ASC
             """
@@ -53,6 +54,9 @@ def get_spaces():
                 "description": r[7] or "",
                 "panorama_url": r[8] or "",
                 "is_bookable": r[9],
+                "map_x": float(r[10]) if r[10] is not None else None,
+                "map_y": float(r[11]) if r[11] is not None else None,
+                "image_url": r[12] or "",
             }
             for r in cur.fetchall()
         ]
@@ -71,6 +75,11 @@ def create_room():
     equipment = (data.get("equipment") or "").strip()
     description = (data.get("description") or "").strip()
     panorama_url = (data.get("panorama_url") or "").strip()
+    image_url = (data.get("image_url") or "").strip()
+    raw_x = data.get("map_x")
+    raw_y = data.get("map_y")
+    map_x = float(raw_x) if raw_x not in (None, "") else None
+    map_y = float(raw_y) if raw_y not in (None, "") else None
 
     raw_cap = data.get("capacity")
     capacity = int(raw_cap) if raw_cap not in (None, "") else None
@@ -87,11 +96,11 @@ def create_room():
 
         cur.execute(
             """
-            INSERT INTO rooms (room_code, name, floor, capacity, equipment, description, panorama_url, is_bookable)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)
+            INSERT INTO rooms (room_code, name, floor, capacity, equipment, description, panorama_url, image_url, map_x, map_y, is_bookable)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)
             RETURNING id
             """,
-            (room_code, name, floor, capacity, equipment, description, panorama_url or None),
+            (room_code, name, floor, capacity, equipment, description, panorama_url or None, image_url or None, map_x, map_y),
         )
         new_id = cur.fetchone()[0]
         conn.commit()
@@ -116,6 +125,11 @@ def update_room(room_id):
     equipment = (data.get("equipment") or "").strip()
     description = (data.get("description") or "").strip()
     panorama_url = (data.get("panorama_url") or "").strip()
+    image_url = (data.get("image_url") or "").strip()
+    raw_x = data.get("map_x")
+    raw_y = data.get("map_y")
+    map_x = float(raw_x) if raw_x not in (None, "") else None
+    map_y = float(raw_y) if raw_y not in (None, "") else None
 
     raw_cap = data.get("capacity")
     capacity = int(raw_cap) if raw_cap not in (None, "") else None
@@ -138,10 +152,10 @@ def update_room(room_id):
             """
             UPDATE rooms
             SET room_code = %s, name = %s, floor = %s, capacity = %s,
-                equipment = %s, description = %s, panorama_url = %s
+                equipment = %s, description = %s, panorama_url = %s, image_url = %s, map_x = %s, map_y = %s
             WHERE id = %s
             """,
-            (room_code, name, floor, capacity, equipment, description, panorama_url or None, room_id),
+            (room_code, name, floor, capacity, equipment, description, panorama_url or None, image_url or None, map_x, map_y, room_id),
         )
         conn.commit()
         return jsonify({"message": "教室資料已更新"})
