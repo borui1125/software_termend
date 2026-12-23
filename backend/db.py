@@ -11,5 +11,5 @@ def get_conn():
         port=os.getenv("DB_PORT", "5432"),
         database=os.getenv("DB_NAME", "database_init"),
         user=os.getenv("DB_USER", "postgres"),
-        password=os.getenv("DB_PASSWORD", "66276005"),
+        password=os.getenv("DB_PASSWORD", "03250801"),
     )

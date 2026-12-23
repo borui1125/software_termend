@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(20);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_comment TEXT;
 
 -- 預設測試帳號（密碼皆為 123456，預設已通過審核）
 INSERT INTO users (username, email, password, role_id, status)
@@ -58,6 +59,7 @@ ALTER TABLE rooms ADD COLUMN IF NOT EXISTS department VARCHAR(100) DEFAULT '管�
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS floor VARCHAR(20);
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS is_bookable BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE rooms ALTER COLUMN room_code TYPE VARCHAR(50);
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS image_url TEXT;
 
 -- 清除早期測試資料、已淘汰空間（管B24）與過去虛擬純物品假教室
 DELETE FROM rooms WHERE room_code IN (
@@ -208,6 +210,8 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 
 ALTER TABLE bookings ALTER COLUMN room_id DROP NOT NULL;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS borrowed_at TIMESTAMP;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS returned_at TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS booking_items (
     id SERIAL PRIMARY KEY,
@@ -234,6 +238,7 @@ CREATE TABLE IF NOT EXISTS courses (
 
 ALTER TABLE courses ADD COLUMN IF NOT EXISTS series_id VARCHAR(36);
 CREATE INDEX IF NOT EXISTS idx_courses_series ON courses(series_id);
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS holiday_ok BOOLEAN NOT NULL DEFAULT FALSE; -- 放假日仍要上課
 
 CREATE TABLE IF NOT EXISTS course_selections (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -257,3 +262,74 @@ CREATE TABLE IF NOT EXISTS holidays (
     kind VARCHAR(10) NOT NULL DEFAULT 'school',
     UNIQUE (hdate, kind)
 );
+
+-- 有效課程：國定假日不上課（除非 holiday_ok）
+CREATE OR REPLACE VIEW active_courses AS
+SELECT c.* FROM courses c
+WHERE c.holiday_ok OR NOT EXISTS (
+    SELECT 1 FROM holidays h WHERE h.hdate = c.course_date AND h.kind = 'national'
+);
+
+-- 課程不可跨日：結束時間必須晚於開始時間（NOT VALID＝只檢查之後新增／修改的資料）
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_course_same_day') THEN
+        ALTER TABLE courses ADD CONSTRAINT chk_course_same_day CHECK (end_time > start_time) NOT VALID;
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_courses_date ON courses(course_date);
+CREATE INDEX IF NOT EXISTS idx_courses_teacher ON courses(teacher_id);
+
+-- 國定假日（2026–2027，含補假）。後端啟動時也會自動補上，這裡是為了直接匯入 SQL 的情況。
+INSERT INTO holidays (hdate, name, kind) VALUES
+    ('2026-01-01', '元旦', 'national'),
+    ('2026-02-14', '春節連假', 'national'),
+    ('2026-02-15', '小年夜', 'national'),
+    ('2026-02-16', '除夕', 'national'),
+    ('2026-02-17', '春節（初一）', 'national'),
+    ('2026-02-18', '春節（初二）', 'national'),
+    ('2026-02-19', '春節（初三）', 'national'),
+    ('2026-02-20', '春節補假', 'national'),
+    ('2026-02-21', '春節連假', 'national'),
+    ('2026-02-22', '春節連假', 'national'),
+    ('2026-02-27', '和平紀念日補假', 'national'),
+    ('2026-02-28', '和平紀念日', 'national'),
+    ('2026-04-03', '兒童節補假', 'national'),
+    ('2026-04-04', '兒童節', 'national'),
+    ('2026-04-05', '清明節', 'national'),
+    ('2026-04-06', '清明節補假', 'national'),
+    ('2026-05-01', '勞動節', 'national'),
+    ('2026-06-19', '端午節', 'national'),
+    ('2026-09-25', '中秋節', 'national'),
+    ('2026-09-28', '教師節', 'national'),
+    ('2026-10-09', '國慶日補假', 'national'),
+    ('2026-10-10', '國慶日', 'national'),
+    ('2026-10-25', '光復節', 'national'),
+    ('2026-10-26', '光復節補假', 'national'),
+    ('2026-12-25', '行憲紀念日', 'national'),
+    ('2027-01-01', '元旦', 'national'),
+    ('2027-02-04', '小年夜', 'national'),
+    ('2027-02-05', '除夕', 'national'),
+    ('2027-02-06', '春節（初一）', 'national'),
+    ('2027-02-07', '春節（初二）', 'national'),
+    ('2027-02-08', '春節（初三）', 'national'),
+    ('2027-02-09', '春節補假', 'national'),
+    ('2027-02-10', '春節補假', 'national'),
+    ('2027-02-28', '和平紀念日', 'national'),
+    ('2027-03-01', '和平紀念日補假', 'national'),
+    ('2027-04-04', '兒童節', 'national'),
+    ('2027-04-05', '清明節', 'national'),
+    ('2027-04-06', '兒童節補假', 'national'),
+    ('2027-04-30', '勞動節補假', 'national'),
+    ('2027-05-01', '勞動節', 'national'),
+    ('2027-06-09', '端午節', 'national'),
+    ('2027-09-15', '中秋節', 'national'),
+    ('2027-09-28', '教師節', 'national'),
+    ('2027-10-10', '國慶日', 'national'),
+    ('2027-10-11', '國慶日補假', 'national'),
+    ('2027-10-25', '光復節', 'national'),
+    ('2027-12-24', '行憲紀念日補假', 'national'),
+    ('2027-12-25', '行憲紀念日', 'national'),
+    ('2027-12-31', '元旦補假', 'national'),
+    ('2028-01-01', '元旦', 'national')
+ON CONFLICT (hdate, kind) DO NOTHING;

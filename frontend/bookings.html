@@ -151,6 +151,20 @@
             font-weight: 600;
         }
 
+        .ed-item-qty.is-over-stock {
+            border-color: #C84B31 !important;
+            background-color: #FFF5F5 !important;
+            color: #B42318 !important;
+        }
+
+        .ed-stock-warn {
+            display: block;
+            color: #C84B31;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 3px;
+        }
+
         .ed-key-fixed-pill {
             display: inline-flex;
             align-items: center;
@@ -333,7 +347,6 @@
             transition: var(--transition-smooth);
         }
 
-        /* 教室鑰匙專屬庫存卡片（支援滑鼠懸停顯示借出教室） */
         .ed-inv-card.is-key-card {
             background: #FCF9F2;
             border: 1px solid #DFC99B;
@@ -611,6 +624,108 @@
                 grid-template-columns: 1fr;
             }
         }
+        /* 自訂教室下拉選單（支援滑鼠 hover 預覽） */
+        .ed-room-picker {
+            position: relative;
+        }
+        .ed-room-picker-btn {
+            width: 100%;
+            text-align: left;
+            padding: 10px 14px;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: var(--radius-sm, 8px);
+            background: #FFFFFF;
+            color: var(--ed-ink);
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .ed-room-picker-btn:focus {
+            outline: none;
+            border-color: var(--ed-navy);
+        }
+        .ed-room-picker-list {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 290px;
+            overflow-y: auto;
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border-strong);
+            border-radius: 10px;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+            z-index: 1200;
+            padding: 6px;
+        }
+        .ed-room-picker-list[hidden] {
+            display: none;
+        }
+        .ed-room-picker-item {
+            padding: 9px 12px;
+            border-radius: 7px;
+            font-size: 13.5px;
+            cursor: pointer;
+            color: var(--ed-ink);
+            transition: background-color 0.15s ease;
+        }
+        .ed-room-picker-item:hover,
+        .ed-room-picker-item.is-active {
+            background: var(--ed-bg-ivory);
+            color: var(--ed-navy);
+            font-weight: 700;
+        }
+
+        /* 鼠標右側教室資訊預覽卡片 */
+        .ed-room-hover-card {
+            position: fixed;
+            z-index: 2000;
+            width: 280px;
+            background: #FFFFFF;
+            border: 1px solid var(--ed-border-strong);
+            border-top: 3px solid var(--ed-gold);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.2);
+            pointer-events: none;
+        }
+        .ed-room-hover-card[hidden] {
+            display: none;
+        }
+        .ed-room-hover-photo {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            display: block;
+            background: #E2E8F0;
+        }
+        .ed-room-hover-placeholder {
+            width: 100%;
+            height: 130px;
+            background: #E2E8F0;
+            color: #94A3B8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+        .ed-room-hover-body {
+            padding: 12px 14px;
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: var(--ed-ink);
+        }
+        
+        /* 確保懸停預覽卡的圖片與佔位區塊在 hidden 時完全隱藏 */
+        .ed-room-hover-photo[hidden],
+        .ed-room-hover-placeholder[hidden] {
+            display: none !important;
+        }
     </style>
 </head>
 <body>
@@ -667,10 +782,17 @@
 
                 <form id="space-booking-form">
                     <div class="ed-form-group">
-                        <label class="ed-label" for="sp-room">1. 請先選擇借用教室或會議空間 *</label>
-                        <select id="sp-room" class="ed-select" required>
+                        <label class="ed-label" for="sp-room-picker-btn">1. 請先選擇借用教室或會議空間 *</label>
+                        <select id="sp-room" class="ed-select hidden" required>
                             <option value="">-- 請選擇教室 --</option>
                         </select>
+                        <div class="ed-room-picker" id="sp-room-picker">
+                            <button type="button" id="sp-room-picker-btn" class="ed-room-picker-btn">
+                                <span id="sp-room-picker-label">-- 請選擇教室（選擇後右側日曆顯示佔用狀況） --</span>
+                                <span>▾</span>
+                            </button>
+                            <div id="sp-room-picker-list" class="ed-room-picker-list" hidden></div>
+                        </div>
                         <small id="sp-room-hint" style="display: block; margin-top: 6px; color: var(--ed-ink-muted); font-size: 12.5px;"></small>
                     </div>
 
@@ -811,13 +933,15 @@
             </div>
 
             <!-- 右欄：借用物品即時庫存（含教室鑰匙專屬卡片） -->
+            
             <div class="ed-card ed-card-gold">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;">
-                    <div>
-                        <span class="ed-section-label">EQUIPMENT &amp; KEY INVENTORY</span>
-                        <h2 class="ed-heading" style="margin-bottom: 0; font-size: 18px;">借用物品與教室鑰匙即時庫存</h2>
+                <div style="margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--ed-border);">
+                    <span class="ed-section-label">EQUIPMENT &amp; KEY INVENTORY</span>
+                    <h2 class="ed-heading" style="margin-bottom: 12px; font-size: 18px;">借用物品與教室鑰匙即時庫存</h2>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button type="button" class="ed-btn ed-btn-gold ed-btn-sm" onclick="openAddInventoryModal()">＋ 新增品項</button>
+                        <button type="button" class="ed-btn ed-btn-outline ed-btn-sm" onclick="loadAdminInventory()">刷新庫存</button>
                     </div>
-                    <button type="button" class="ed-btn ed-btn-outline ed-btn-sm" onclick="loadAdminInventory()">刷新庫存</button>
                 </div>
 
                 <div class="ed-inv-list" id="admin-inventory-list">
@@ -869,6 +993,23 @@
 
     <!-- 滑鼠移到日曆日期或教室鑰匙庫存上的懸停預覽方框 -->
     <div id="cal-tooltip" class="ed-cal-tooltip" role="tooltip"></div>
+    <!-- 鼠標移到教室選項時的預覽卡片 -->
+    <div id="room-hover-card" class="ed-room-hover-card" hidden>
+        <img id="rh-img" class="ed-room-hover-photo" alt="教室照片" hidden>
+        <div id="rh-placeholder" class="ed-room-hover-placeholder" hidden>
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <circle cx="8.5" cy="10" r="1.5"></circle>
+                <path d="M21 15l-5-5L5 19"></path>
+            </svg>
+            <span>暫無教室照片</span>
+        </div>
+        <div class="ed-room-hover-body">
+            <div id="rh-title" style="font-size: 14.5px; font-weight: 800; color: var(--ed-navy); margin-bottom: 4px;"></div>
+            <div id="rh-meta" style="color: var(--ed-ink-muted); margin-bottom: 4px;"></div>
+            <div id="rh-equip"></div>
+        </div>
+    </div>
 
     <!-- 點選日曆日期後跳出的時間選擇方框（一般使用者空間借用） -->
     <div id="time-picker-modal" class="ed-time-picker-backdrop">
@@ -899,6 +1040,30 @@
             </div>
         </div>
     </div>
+    <!-- 管理員：新增庫存品項彈窗 -->
+    <div id="add-inventory-modal" class="ed-time-picker-backdrop">
+        <div class="ed-time-picker-box">
+            <span class="ed-section-label">ADD INVENTORY ITEM</span>
+            <h3 class="ed-heading" style="margin-bottom: 14px;">新增庫存品項</h3>
+
+            <form id="add-inventory-form">
+                <div class="ed-form-group">
+                    <label class="ed-label" for="inv-new-name">品項名稱 *</label>
+                    <input type="text" id="inv-new-name" class="ed-input" placeholder="例如：簡報筆、延長線" required>
+                </div>
+
+                <div class="ed-form-group">
+                    <label class="ed-label" for="inv-new-qty">館藏總數 *</label>
+                    <input type="number" id="inv-new-qty" class="ed-input" min="1" value="1" placeholder="請輸入數量" required>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+                    <button type="button" class="ed-btn ed-btn-outline ed-btn-sm" id="inv-modal-cancel-btn">取消</button>
+                    <button type="submit" class="ed-btn ed-btn-primary ed-btn-sm">確認新增</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script src="editorial_ui.js"></script>
     <script>
@@ -910,6 +1075,8 @@
         let allBookings = [];
         let currentFilter = 'all';
         let currentSearchKeyword = '';
+        let spaceItemAvailMap = {};
+        let equipItemAvailMap = {};
 
         // 一般使用者日曆狀態
         const todayObj = new Date();
@@ -1040,8 +1207,7 @@
             }
 
             document.getElementById('banner-title').textContent = '線上借用期限規範：最遲須於使用開始前 24 小時提出申請（每間教室限借 1 把鑰匙）';
-            document.getElementById('banner-desc').textContent =
-                '';
+            document.getElementById('banner-desc').textContent = '';
             document.getElementById('banner-badge').textContent = '24H LEAD TIME';
 
             const spDate = document.getElementById('sp-date');
@@ -1061,7 +1227,9 @@
                     panelEquip.classList.toggle('hidden', targetId !== 'panel-equip');
                     panelRecords.classList.toggle('hidden', targetId !== 'panel-records');
 
-                    if (targetId === 'panel-records') {
+                    if (targetId === 'panel-equip') {
+                        refreshSlotItemAvailability('equip');
+                    } else if (targetId === 'panel-records') {
                         loadBookings();
                     }
                 });
@@ -1076,7 +1244,7 @@
         }
 
         /* =====================================================================
-           管理員專屬：全院借用日曆 ＋ 借用物品即時庫存（含教室鑰匙專屬懸停卡片）
+           管理員專屬：全院借用日曆 ＋ 借用物品即時庫存
            ===================================================================== */
         function initAdminCalendarEvents() {
             document.getElementById('admin-cal-prev-btn').addEventListener('click', () => {
@@ -1237,13 +1405,24 @@
                     const barClass = it.available_quantity === 0
                         ? 'is-empty'
                         : (pct <= 35 ? 'is-low' : '');
+                    const safeName = EditorialUI.escapeHtml(it.name);
                     return `
                         <div class="ed-inv-card">
                             <div class="ed-inv-top">
-                                <strong style="font-size: 14px; color: var(--ed-navy);">${EditorialUI.escapeHtml(it.name)}</strong>
-                                <span style="font-size: 13px; font-weight: 700; color: ${it.available_quantity === 0 ? '#A94442' : '#2E5E47'};">
-                                    在館剩餘 ${it.available_quantity} / ${it.total_quantity}
-                                </span>
+                                <strong style="font-size: 14px; color: var(--ed-navy);">${safeName}</strong>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="font-size: 13px; font-weight: 700; color: ${it.available_quantity === 0 ? '#A94442' : '#2E5E47'};">
+                                        在館剩餘 ${it.available_quantity} / ${it.total_quantity}
+                                    </span>
+                                    <button type="button"
+                                            class="ed-btn ed-btn-danger ed-btn-sm"
+                                            style="padding: 2px 8px; font-size: 11.5px;"
+                                            data-delete-id="${it.id}"
+                                            data-delete-name="${safeName}"
+                                            onclick="deleteInventoryItem(this)">
+                                        刪除
+                                    </button>
+                                </div>
                             </div>
                             <div class="ed-inv-bar-bg">
                                 <div class="ed-inv-bar-fill ${barClass}" style="width: ${pct}%;"></div>
@@ -1294,7 +1473,7 @@
         }
 
         /* =====================================================================
-           一般使用者：載入資源與空間借用日曆
+           一般使用者：載入資源、即時庫存檢查與空間借用日曆
            ===================================================================== */
         async function loadResources() {
             try {
@@ -1305,18 +1484,163 @@
                 roomItemMap = data.room_item_map || {};
 
                 const roomSelect = document.getElementById('sp-room');
+                const pickerList = document.getElementById('sp-room-picker-list');
+                const pickerBtn = document.getElementById('sp-room-picker-btn');
+                const pickerLabel = document.getElementById('sp-room-picker-label');
+                const hoverCard = document.getElementById('room-hover-card');
+
                 roomSelect.innerHTML = '<option value="">-- 請選擇教室（選擇後右側日曆顯示佔用狀況） --</option>';
+                pickerList.innerHTML = '';
+
                 allRooms.forEach(r => {
+                    const labelText = `[${r.floor || '管院'}] ${r.display_name}（容納 ${r.capacity} 人）`;
                     const opt = document.createElement('option');
                     opt.value = r.id;
-                    opt.textContent = `[${r.floor || '管院'}] ${r.display_name}（容納 ${r.capacity} 人）`;
+                    opt.textContent = labelText;
                     roomSelect.appendChild(opt);
+
+                    const item = document.createElement('div');
+                    item.className = 'ed-room-picker-item';
+                    item.textContent = labelText;
+
+                    // 滑鼠移入：在鼠標右側顯示教室預覽卡片
+                    item.addEventListener('mouseenter', (e) => {
+                        const img = document.getElementById('rh-img');
+                        const ph = document.getElementById('rh-placeholder');
+                        img.onerror = () => { img.hidden = true; ph.hidden = false; };
+                        if (r.image_url && r.image_url.trim() !== '') {
+                            img.src = r.image_url;
+                            img.hidden = false;
+                            ph.hidden = true;
+                        } else {
+                            img.removeAttribute('src');
+                            img.hidden = true;
+                            ph.hidden = false;
+                        }
+                        document.getElementById('rh-title').textContent = r.display_name;
+                        document.getElementById('rh-meta').textContent = `${r.floor || '管院'} · 容納 ${r.capacity} 人 · ${r.department}`;
+                        document.getElementById('rh-equip').textContent = `配備：${r.equipment || '標準教學設備'}`;
+                        hoverCard.hidden = false;
+                        positionRoomHoverCard(e, hoverCard);
+                    });
+
+                    item.addEventListener('mousemove', (e) => {
+                        if (!hoverCard.hidden) positionRoomHoverCard(e, hoverCard);
+                    });
+
+                    item.addEventListener('mouseleave', () => {
+                        hoverCard.hidden = true;
+                    });
+
+                    // 點選教室：同步隱藏的 select 並觸發 change 事件
+                    item.addEventListener('click', () => {
+                        roomSelect.value = String(r.id);
+                        pickerLabel.textContent = labelText;
+                        pickerList.hidden = true;
+                        hoverCard.hidden = true;
+                        pickerList.querySelectorAll('.ed-room-picker-item').forEach(el => el.classList.remove('is-active'));
+                        item.classList.add('is-active');
+                        roomSelect.dispatchEvent(new Event('change'));
+                    });
+
+                    pickerList.appendChild(item);
+                });
+
+                pickerBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    pickerList.hidden = !pickerList.hidden;
+                };
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('#sp-room-picker')) {
+                        pickerList.hidden = true;
+                        hoverCard.hidden = true;
+                    }
                 });
 
                 renderEquipOnlyItems();
             } catch (err) {
                 await EditorialUI.alert(err.message, '載入資源失敗');
             }
+        }
+
+        async function refreshSlotItemAvailability(mode) {
+            const isSpace = mode === 'space';
+            const dateVal = document.getElementById(isSpace ? 'sp-date' : 'eq-date').value;
+            const startVal = document.getElementById(isSpace ? 'sp-start' : 'eq-start').value;
+            const endVal = document.getElementById(isSpace ? 'sp-end' : 'eq-end').value;
+
+            if (!dateVal || !startVal || !endVal || startVal >= endVal) return;
+
+            try {
+                const res = await EditorialUI.apiFetch(
+                    `/api/bookings/items-availability?date=${encodeURIComponent(dateVal)}&start_time=${encodeURIComponent(startVal)}&end_time=${encodeURIComponent(endVal)}`
+                );
+                if (isSpace) {
+                    spaceItemAvailMap = res.availability || {};
+                    updateQtyInputsStockUI('sp');
+                } else {
+                    equipItemAvailMap = res.availability || {};
+                    updateQtyInputsStockUI('eq');
+                }
+            } catch (_) {
+                // 查詢失敗時維持館藏上限
+            }
+        }
+
+        function validateSingleItemInput(inp) {
+            const remaining = parseInt(inp.dataset.remaining ?? inp.max ?? '0', 10);
+            const val = parseInt(inp.value, 10) || 0;
+            const row = inp.closest('.ed-item-row');
+            const warnEl = row ? row.querySelector('.ed-stock-warn') : null;
+
+            if (val > remaining) {
+                inp.classList.add('is-over-stock');
+                if (warnEl) {
+                    warnEl.textContent = remaining === 0
+                        ? '⚠ 庫存不夠：此時段已全數借出（剩餘 0 件）'
+                        : `⚠ 庫存不夠：此時段僅剩 ${remaining} 件可借`;
+                    warnEl.classList.remove('hidden');
+                }
+                return false;
+            } else {
+                inp.classList.remove('is-over-stock');
+                if (warnEl) {
+                    warnEl.textContent = '';
+                    warnEl.classList.add('hidden');
+                }
+                return true;
+            }
+        }
+
+        function updateQtyInputsStockUI(prefix) {
+            const availMap = prefix === 'sp' ? spaceItemAvailMap : equipItemAvailMap;
+            document.querySelectorAll(`.${prefix}-item-qty`).forEach(inp => {
+                const itemId = String(inp.dataset.itemId);
+                const info = availMap[itemId];
+                const remaining = info ? info.remaining : parseInt(inp.dataset.total || inp.max || '0', 10);
+                const total = info ? info.total : parseInt(inp.dataset.total || inp.max || '0', 10);
+
+                inp.dataset.remaining = remaining;
+                inp.max = remaining;
+                inp.disabled = (remaining === 0 && (parseInt(inp.value, 10) || 0) === 0);
+
+                const row = inp.closest('.ed-item-row');
+                const metaEl = row ? row.querySelector('.ed-item-stock-meta') : null;
+                if (metaEl) {
+                    metaEl.textContent = remaining === 0
+                        ? `（此時段已借滿，剩餘 0 / 館藏 ${total}）`
+                        : `（此時段剩餘 ${remaining} / 館藏 ${total}）`;
+                    metaEl.style.color = remaining === 0 ? '#C84B31' : 'var(--ed-ink-muted)';
+                }
+                validateSingleItemInput(inp);
+            });
+        }
+
+        function bindQtyInputListeners(container) {
+            container.querySelectorAll('.ed-item-qty').forEach(inp => {
+                inp.addEventListener('input', () => validateSingleItemInput(inp));
+                inp.addEventListener('change', () => validateSingleItemInput(inp));
+            });
         }
 
         function renderSpaceSubItems() {
@@ -1335,7 +1659,6 @@
                 hintEl.textContent = `管理單位：${room.department} ｜ 配備：${room.equipment || '標準教學設備'}`;
             }
 
-            // 第一行固定顯示教室鑰匙，直接標示「1 把」（每間教室限借 1 把）
             const keyItem = rawAllItems.find(it => it.is_key || String(it.name || '').includes('鑰匙'));
             const keyLabel = keyItem ? keyItem.name : '教室鑰匙（含冷氣遙控器）';
             const keyDataAttr = keyItem ? `data-key-item-id="${keyItem.id}"` : '';
@@ -1357,14 +1680,20 @@
                 <div class="ed-item-row">
                     <div>
                         <strong>${EditorialUI.escapeHtml(it.name)}</strong>
-                        <span style="color: var(--ed-ink-muted); font-size: 12px;">（館藏 ${it.total_quantity}）</span>
+                        <span class="ed-item-stock-meta" style="color: var(--ed-ink-muted); font-size: 12px;">（館藏 ${it.total_quantity}）</span>
+                        <span class="ed-stock-warn hidden"></span>
                     </div>
                     <input type="number" min="0" max="${it.total_quantity}" value="0"
-                           class="ed-item-qty sp-item-qty" data-item-id="${it.id}">
+                           class="ed-item-qty sp-item-qty"
+                           data-item-id="${it.id}"
+                           data-total="${it.total_quantity}"
+                           data-remaining="${it.total_quantity}">
                 </div>
             `).join('');
 
             container.innerHTML = rowsHtml;
+            bindQtyInputListeners(container);
+            refreshSlotItemAvailability('space');
         }
 
         function renderEquipOnlyItems() {
@@ -1377,12 +1706,18 @@
                 <div class="ed-item-row">
                     <div>
                         <strong>${EditorialUI.escapeHtml(it.name)}</strong>
-                        <span style="color: var(--ed-ink-muted); font-size: 12px;">（館藏總數 ${it.total_quantity}）</span>
+                        <span class="ed-item-stock-meta" style="color: var(--ed-ink-muted); font-size: 12px;">（館藏總數 ${it.total_quantity}）</span>
+                        <span class="ed-stock-warn hidden"></span>
                     </div>
                     <input type="number" min="0" max="${it.total_quantity}" value="0"
-                           class="ed-item-qty eq-item-qty" data-item-id="${it.id}">
+                           class="ed-item-qty eq-item-qty"
+                           data-item-id="${it.id}"
+                           data-total="${it.total_quantity}"
+                           data-remaining="${it.total_quantity}">
                 </div>
             `).join('');
+            bindQtyInputListeners(container);
+            refreshSlotItemAvailability('equip');
         }
 
         function initCalendarEvents() {
@@ -1416,6 +1751,13 @@
                 } else {
                     renderCalendar();
                 }
+            });
+
+            ['sp-date', 'sp-start', 'sp-end'].forEach(id => {
+                document.getElementById(id).addEventListener('change', () => refreshSlotItemAvailability('space'));
+            });
+            ['eq-date', 'eq-start', 'eq-end'].forEach(id => {
+                document.getElementById(id).addEventListener('change', () => refreshSlotItemAvailability('equip'));
             });
 
             document.getElementById('cal-prev-btn').addEventListener('click', async () => {
@@ -1459,6 +1801,7 @@
                 document.getElementById('sp-end').value = endVal;
                 tpModal.classList.remove('open');
                 renderCalendar();
+                await refreshSlotItemAvailability('space');
             });
         }
 
@@ -1624,8 +1967,19 @@
             const endTime = document.getElementById('sp-end').value;
             const purpose = document.getElementById('sp-purpose').value.trim();
 
+            const overItems = [];
+            document.querySelectorAll('.sp-item-qty').forEach(inp => {
+                if (!validateSingleItemInput(inp)) {
+                    const name = inp.closest('.ed-item-row')?.querySelector('strong')?.textContent || '器材';
+                    overItems.push(`${name}（此時段僅剩 ${inp.dataset.remaining} 件）`);
+                }
+            });
+            if (overItems.length > 0) {
+                await EditorialUI.alert(`以下項目超過此時段剩餘庫存，請調整數量：\n• ${overItems.join('\n• ')}`, '庫存不足提醒');
+                return;
+            }
+
             const items = [];
-            // 空間借用預設帶入 1 把教室鑰匙
             const fixedKeyRow = document.getElementById('sp-fixed-key-row');
             if (fixedKeyRow && fixedKeyRow.dataset.keyItemId) {
                 items.push({ item_id: parseInt(fixedKeyRow.dataset.keyItemId, 10), quantity: 1 });
@@ -1653,6 +2007,7 @@
                 await EditorialUI.alert(res.message, '空間借用申請已送出');
                 document.getElementById('sp-purpose').value = '';
                 document.querySelectorAll('.sp-item-qty').forEach(inp => inp.value = 0);
+                await refreshSlotItemAvailability('space');
                 await fetchMonthAvailability();
                 await loadBookings();
             } catch (err) {
@@ -1666,6 +2021,18 @@
             const startTime = document.getElementById('eq-start').value;
             const endTime = document.getElementById('eq-end').value;
             const purpose = document.getElementById('eq-purpose').value.trim();
+
+            const overItems = [];
+            document.querySelectorAll('.eq-item-qty').forEach(inp => {
+                if (!validateSingleItemInput(inp)) {
+                    const name = inp.closest('.ed-item-row')?.querySelector('strong')?.textContent || '器材';
+                    overItems.push(`${name}（此時段僅剩 ${inp.dataset.remaining} 件）`);
+                }
+            });
+            if (overItems.length > 0) {
+                await EditorialUI.alert(`以下項目超過此時段剩餘庫存，請調整數量：\n• ${overItems.join('\n• ')}`, '庫存不足提醒');
+                return;
+            }
 
             const items = [];
             document.querySelectorAll('.eq-item-qty').forEach(inp => {
@@ -1695,6 +2062,7 @@
                 await EditorialUI.alert(res.message, '器材借用申請已送出');
                 document.getElementById('eq-purpose').value = '';
                 document.querySelectorAll('.eq-item-qty').forEach(inp => inp.value = 0);
+                await refreshSlotItemAvailability('equip');
                 await loadBookings();
             } catch (err) {
                 await EditorialUI.alert(err.message, '無法送出器材借用申請');
@@ -1784,7 +2152,6 @@
                     ? b.items.map(i => `${EditorialUI.escapeHtml(i.name)} ×${i.quantity}`).join('、')
                     : (b.room_id ? '教室鑰匙 ×1' : '無隨借物品');
 
-                // 領出與歸還時間戳記軌跡列
                 let handoverTimeHtml = '';
                 if (b.borrowed_at || b.returned_at) {
                     const parts = [];
@@ -1883,7 +2250,7 @@
                 if (!ok) return;
             } else {
                 const reason = await EditorialUI.prompt(
-                    `請輸入退回借用申請 #${id} 的原因（將顯示給申請人）：`,
+                    `請輸入退回借用申請 #${id} 的原因：`,
                     '退件原因填寫',
                     '例如：該時段教室另有系辦會議使用，請改約其他時段'
                 );
@@ -1906,7 +2273,6 @@
             }
         }
 
-        /* 登記領出 / 登記歸還：單次確認提示窗並記錄時間戳記 */
         async function confirmAndSetHandover(id, handover_status) {
             const bk = allBookings.find(item => item.id === id);
             const targetDesc = bk
@@ -1936,6 +2302,78 @@
                 await refreshAllRecords();
             } catch (err) {
                 await EditorialUI.alert(err.message, '更新失敗');
+            }
+        }
+        function positionRoomHoverCard(e, card) {
+            const pad = 18;
+            let left = e.clientX + pad;
+            let top = e.clientY - 20;
+            if (left + 290 > window.innerWidth) left = e.clientX - 295;
+            if (top + 260 > window.innerHeight) top = window.innerHeight - 270;
+            card.style.left = `${Math.max(10, left)}px`;
+            card.style.top = `${Math.max(10, top)}px`;
+        }
+        function openAddInventoryModal() {
+            document.getElementById('inv-new-name').value = '';
+            document.getElementById('inv-new-qty').value = '1';
+            document.getElementById('add-inventory-modal').classList.add('open');
+            document.getElementById('inv-new-name').focus();
+        }
+
+        const addInvModal = document.getElementById('add-inventory-modal');
+        document.getElementById('inv-modal-cancel-btn').addEventListener('click', () => {
+            addInvModal.classList.remove('open');
+        });
+        addInvModal.addEventListener('click', (e) => {
+            if (e.target === addInvModal) addInvModal.classList.remove('open');
+        });
+
+        document.getElementById('add-inventory-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('inv-new-name').value.trim();
+            const totalQty = parseInt(document.getElementById('inv-new-qty').value, 10);
+
+            if (!name) {
+                await EditorialUI.alert('請輸入品項名稱。', '輸入錯誤');
+                return;
+            }
+            if (Number.isNaN(totalQty) || totalQty < 1) {
+                await EditorialUI.alert('館藏總數必須為大於 0 的整數。', '輸入錯誤');
+                return;
+            }
+
+            try {
+                const res = await EditorialUI.apiFetch('/api/bookings/inventory', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        name,
+                        total_quantity: totalQty
+                    })
+                });
+                addInvModal.classList.remove('open');
+                await EditorialUI.alert(res.message, '新增成功');
+                await loadAdminInventory();
+            } catch (err) {
+                await EditorialUI.alert(err.message, '新增失敗');
+            }
+        });
+        async function deleteInventoryItem(btn) {
+            const itemId = btn.dataset.deleteId;
+            const itemName = btn.dataset.deleteName || '此品項';
+            const ok = await EditorialUI.confirm(
+                `確定要刪除庫存品項「${itemName}」嗎？\n（刪除後也會同步從各教室的可隨借清單移除）`,
+                '刪除庫存品項確認'
+            );
+            if (!ok) return;
+
+            try {
+                const res = await EditorialUI.apiFetch(`/api/bookings/inventory/${itemId}`, {
+                    method: 'DELETE'
+                });
+                await EditorialUI.alert(res.message, '刪除成功');
+                await loadAdminInventory();
+            } catch (err) {
+                await EditorialUI.alert(err.message, '無法刪除');
             }
         }
     </script>
