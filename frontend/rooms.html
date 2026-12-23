@@ -1157,8 +1157,7 @@ errBox.hidden = true;
                 if (!isPickingCoord) return;
                 ghostPin.hidden = true;
             });
-
-            // 點下地圖確定座標，並還原原本的樓層平面圖
+// 點下地圖確定座標，並呼叫 exitCoordPicking() 還原狀態與隱藏返回按鈕
             floorMapEl.addEventListener('click', (e) => {
                 if (!isPickingCoord) return;
                 const rect = floorMapEl.getBoundingClientRect();
@@ -1168,15 +1167,7 @@ errBox.hidden = true;
                 document.getElementById('rm-map-x').value = x;
                 document.getElementById('rm-map-y').value = y;
 
-                isPickingCoord = false;
-                ghostPin.hidden = true;
-                zoomStageEl.classList.remove('is-picking-coord');
-
-                // 還原原本所在的樓層平面圖與標題
-                floorMapEl.src = originalMapSrc;
-                floorMapEl.alt = originalMapAlt;
-                document.getElementById('floorplan-heading').textContent = `管理學院${floor === 'B1' ? '' : ' '}${floorLabel}空間配置平面圖（點選標記查看資訊）`;
-                modal.showModal();
+                exitCoordPicking();
             });
 
            
